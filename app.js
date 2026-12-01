@@ -43,6 +43,8 @@
     if (/Invalid login/i.test(m)) return 'E-mail ou senha incorretos.';
     if (/Email not confirmed/i.test(m)) return 'Confirme seu e-mail antes de entrar (veja a caixa de entrada e o spam).';
     if (/already registered/i.test(m)) return 'Este e-mail já tem conta. Use Entrar.';
+    if (/Signups not allowed/i.test(m)) return 'Não é possível criar contas novas aqui. Use Entrar com o seu e-mail já cadastrado.';
+    if (/rate limit/i.test(m)) return 'Muitas tentativas. Espere alguns minutos e tente de novo.';
     if (/at least 6/i.test(m)) return 'A senha precisa ter pelo menos 6 caracteres.';
     return m || 'Erro de conexão. Tente de novo.';
   }
