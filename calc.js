@@ -1,0 +1,80 @@
+// Cálculos do EV Textil (sem dependência da tela, para poder testar).
+(function (root) {
+  const r2 = v => Math.round((Number(v) || 0) * 100) / 100;
+  const nome = n => String(n || '').trim();
+
+  // Custo médio por kg de cada produto, somando todas as compras dele.
+  function custoPorKg(compras) {
+    const agg = {};
+    compras.forEach(c => {
+      const k = nome(c.produto);
+      agg[k] = agg[k] || { custo: 0, kg: 0 };
+      agg[k].custo += Number(c.custo_total) || 0;
+      agg[k].kg += Number(c.qtd_kg) || 0;
+    });
+    const out = {};
+    Object.keys(agg).forEach(k => { out[k] = agg[k].kg > 0 ? agg[k].custo / agg[k].kg : 0; });
+    return out;
+  }
+
+  // Resultado de cada mês com vendas, do mais antigo ao mais recente.
+  function mensal(compras, vendas) {
+    const ck = custoPorKg(compras);
+    const m = {};
+    vendas.forEach(v => {
+      const mes = String(v.data).slice(0, 7);
+      const x = m[mes] = m[mes] || { mes, faturamento: 0, custo: 0 };
+      const kg = Number(v.qtd_kg) || 0;
+      x.faturamento += kg * (Number(v.preco_kg) || 0);
+      x.custo += (ck[nome(v.produto)] || 0) * kg;
+    });
+    return Object.values(m).sort((a, b) => (a.mes < b.mes ? -1 : 1)).map(x => ({
+      mes: x.mes,
+      faturamento: r2(x.faturamento),
+      custo: r2(x.custo),
+      lucro: r2(x.faturamento - x.custo),
+      margem: x.faturamento > 0 ? r2((x.faturamento - x.custo) / x.faturamento * 100) : 0,
+      disponivel: r2(x.faturamento - x.custo)
+    }));
+  }
+
+  // Números do mês escolhido e classificação frente à meta de margem.
+  function resumo(meses, mesEscolhido, meta) {
+    const mes = meses.some(x => x.mes === mesEscolhido) ? mesEscolhido : (meses.length ? meses[meses.length - 1].mes : '');
+    const x = meses.find(y => y.mes === mes) || { faturamento: 0, custo: 0, lucro: 0, margem: 0, disponivel: 0 };
+    let desempenho = 'normal';
+    if (!(x.faturamento > 0)) desempenho = 'sem-vendas';
+    else if (x.margem > meta + 5) desempenho = 'acima';
+    else if (x.margem < meta - 5) desempenho = 'abaixo';
+    return { mes, faturamento: x.faturamento, custo: x.custo, lucro: x.lucro, margem: x.margem, disponivel: x.disponivel, meta, desempenho };
+  }
+
+  // Saldo devedor de cada cliente: vendas menos pagamentos.
+  function saldos(vendas, pagamentos) {
+    const m = {};
+    const pega = c => (m[c] = m[c] || { cliente: c, comprado: 0, pago: 0, ultimo: '' });
+    vendas.forEach(v => { const c = nome(v.cliente); if (c) pega(c).comprado += Number(v.total) || 0; });
+    pagamentos.forEach(p => {
+      const c = nome(p.cliente); if (!c) return;
+      const x = pega(c); x.pago += Number(p.valor) || 0;
+      if (String(p.data || '') > x.ultimo) x.ultimo = String(p.data || '');
+    });
+    return Object.values(m).map(x => {
+      const s = r2(x.comprado - x.pago);
+      return {
+        cliente: x.cliente, comprado: r2(x.comprado), pago: r2(x.pago), saldo: s,
+        situacao: s > 0.004 ? 'Em aberto' : (s < -0.004 ? 'Crédito' : 'Quitado'),
+        ultimo_pagamento: x.ultimo
+      };
+    }).sort((a, b) => b.saldo - a.saldo || a.cliente.localeCompare(b.cliente));
+  }
+
+  function aberto(lista) {
+    const ab = lista.filter(x => x.saldo > 0.004);
+    return { total: r2(ab.reduce((s, x) => s + x.saldo, 0)), clientes: ab.length };
+  }
+
+  const api = { r2, custoPorKg, mensal, resumo, saldos, aberto };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.EVCalc = api;
+})(this);

@@ -1,0 +1,331 @@
+// EV Textil — tela, login e gravação no Supabase.
+(function () {
+  const C = window.EVCalc;
+  const sb = window.supabase.createClient(window.EV_CONFIG.supabaseUrl, window.EV_CONFIG.supabaseKey);
+  const $ = id => document.getElementById(id);
+  const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+  const NUM = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+  const brl = v => BRL.format(Number(v) || 0);
+  const r2 = C.r2;
+  const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const mesLabel = m => { const p = String(m).split('-'); return p.length < 2 ? '—' : MESES[+p[1] - 1] + '/' + p[0].slice(2); };
+  const dataBR = s => { const p = String(s || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(s || ''); };
+  const hoje = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const num = id => { const v = parseFloat($(id).value); return isFinite(v) ? v : 0; };
+  const ord = (a, b) => String(b.data).localeCompare(String(a.data)) || String(b.criado_em || '').localeCompare(String(a.criado_em || ''));
+  const SITE = location.origin + location.pathname;
+
+  const S = { user: null, compras: [], vendas: [], pagamentos: [], meta: 20, mes: '', filtro: '' };
+
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.hidden = false;
+    clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 5000);
+  }
+  function falhou(err) { console.error(err); toast('Não foi possível salvar: ' + (err && err.message ? err.message : 'erro de conexão') + '.'); }
+
+  // ---------- Telas ----------
+  function mostrar(tela) {
+    ['tela-login', 'tela-senha', 'tela-app'].forEach(id => { $(id).hidden = id !== tela; });
+  }
+
+  // ---------- Login ----------
+  let modoCriar = false;
+  function atualizarModo() {
+    $('login-titulo').textContent = modoCriar ? 'Criar conta' : 'Entrar';
+    $('l-btn').textContent = modoCriar ? 'Criar conta' : 'Entrar';
+    $('l-trocar').textContent = modoCriar ? 'Já tenho conta. Entrar' : 'Primeiro acesso? Criar conta';
+    $('l-senha').autocomplete = modoCriar ? 'new-password' : 'current-password';
+    $('l-erro').hidden = true; $('l-ok').hidden = true;
+  }
+  $('l-trocar').addEventListener('click', () => { modoCriar = !modoCriar; atualizarModo(); });
+  function msgErro(e) {
+    const m = String(e && e.message || '');
+    if (/Invalid login/i.test(m)) return 'E-mail ou senha incorretos.';
+    if (/Email not confirmed/i.test(m)) return 'Confirme seu e-mail antes de entrar (veja a caixa de entrada e o spam).';
+    if (/already registered/i.test(m)) return 'Este e-mail já tem conta. Use Entrar.';
+    if (/at least 6/i.test(m)) return 'A senha precisa ter pelo menos 6 caracteres.';
+    return m || 'Erro de conexão. Tente de novo.';
+  }
+  $('f-login').addEventListener('submit', async e => {
+    e.preventDefault();
+    const email = $('l-email').value.trim(), senha = $('l-senha').value;
+    $('l-erro').hidden = true; $('l-ok').hidden = true; $('l-btn').disabled = true;
+    try {
+      if (modoCriar) {
+        const { data, error } = await sb.auth.signUp({ email, password: senha, options: { emailRedirectTo: SITE } });
+        if (error) throw error;
+        if (!data.session) { $('l-ok').textContent = 'Conta criada. Enviamos um e-mail de confirmação: abra o link e depois entre aqui.'; $('l-ok').hidden = false; modoCriar = false; $('login-titulo').textContent = 'Entrar'; $('l-btn').textContent = 'Entrar'; $('l-trocar').textContent = 'Primeiro acesso? Criar conta'; }
+      } else {
+        const { error } = await sb.auth.signInWithPassword({ email, password: senha });
+        if (error) throw error;
+      }
+    } catch (err) { $('l-erro').textContent = msgErro(err); $('l-erro').hidden = false; }
+    $('l-btn').disabled = false;
+  });
+  $('l-esqueci').addEventListener('click', async () => {
+    const email = $('l-email').value.trim();
+    $('l-erro').hidden = true; $('l-ok').hidden = true;
+    if (!email) { $('l-erro').textContent = 'Digite seu e-mail acima e toque de novo em Esqueci a senha.'; $('l-erro').hidden = false; return; }
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: SITE });
+    if (error) { $('l-erro').textContent = msgErro(error); $('l-erro').hidden = false; return; }
+    $('l-ok').textContent = 'Se o e-mail tiver conta, enviamos um link para criar uma nova senha.'; $('l-ok').hidden = false;
+  });
+  $('f-senha').addEventListener('submit', async e => {
+    e.preventDefault();
+    const { error } = await sb.auth.updateUser({ password: $('ns-senha').value });
+    if (error) { $('ns-erro').textContent = msgErro(error); $('ns-erro').hidden = false; return; }
+    history.replaceState(null, '', SITE);
+    entrar();
+  });
+  $('sair').addEventListener('click', async () => { await sb.auth.signOut(); });
+
+  let recuperando = false;
+  sb.auth.onAuthStateChange((evento, sessao) => {
+    if (evento === 'PASSWORD_RECOVERY') { recuperando = true; mostrar('tela-senha'); return; }
+    if (recuperando && sessao) return;
+    if (sessao && sessao.user) { if (!S.user || S.user.id !== sessao.user.id) { S.user = sessao.user; entrar(); } }
+    else { S.user = null; S.compras = []; S.vendas = []; S.pagamentos = []; mostrar('tela-login'); atualizarModo(); }
+  });
+
+  // ---------- Dados ----------
+  async function carregar() {
+    const [c, v, p, cfg] = await Promise.all([
+      sb.from('ev_compras').select('*'),
+      sb.from('ev_vendas').select('*'),
+      sb.from('ev_pagamentos').select('*'),
+      sb.from('ev_config').select('*').maybeSingle()
+    ]);
+    const erro = c.error || v.error || p.error || cfg.error;
+    if (erro) { toast('Não foi possível carregar os dados: ' + erro.message); return; }
+    S.compras = c.data.map(numeros); S.vendas = v.data.map(numeros); S.pagamentos = p.data.map(numeros);
+    S.meta = cfg.data ? Number(cfg.data.meta_margem) : 20;
+    render();
+  }
+  // O Supabase devolve números "numeric" como texto: converte.
+  function numeros(r) {
+    const o = { ...r };
+    ['preco_kg', 'qtd_kg', 'frete', 'nota_fiscal', 'valor_produto', 'custo_total', 'total', 'valor'].forEach(k => { if (o[k] != null) o[k] = Number(o[k]); });
+    return o;
+  }
+  async function entrar() {
+    recuperando = false;
+    mostrar('tela-app');
+    $('quem').textContent = S.user.email || '';
+    ['c-data', 'v-data', 'p-data'].forEach(id => { if (!$(id).value) $(id).value = hoje(); });
+    await carregar();
+  }
+  async function inserir(tabela, row) {
+    const { data, error } = await sb.from(tabela).insert(row).select().single();
+    if (error) { falhou(error); return null; }
+    return numeros(data);
+  }
+  async function apagar(tabela, id) {
+    const { error } = await sb.from(tabela).delete().eq('id', id);
+    if (error) { falhou(error); return false; }
+    return true;
+  }
+
+  // ---------- Formulários ----------
+  function totCompra() { const v = r2(num('c-preco') * num('c-qtd')); $('c-valor').value = brl(v); $('c-custo').value = brl(v + r2(num('c-frete')) + r2(num('c-nf'))); }
+  function totVenda() { $('v-total').value = brl(r2(num('v-qtd') * num('v-preco'))); }
+  ['c-preco', 'c-qtd', 'c-frete', 'c-nf'].forEach(i => $(i).addEventListener('input', totCompra));
+  ['v-qtd', 'v-preco'].forEach(i => $(i).addEventListener('input', totVenda));
+  totCompra(); totVenda();
+
+  $('f-compra').addEventListener('submit', async e => {
+    e.preventDefault();
+    const produto = $('c-produto').value.trim(), preco = num('c-preco'), qtd = num('c-qtd');
+    const ok = !!produto && preco > 0 && qtd > 0; $('e-compra').hidden = ok; if (!ok) return;
+    const novo = await inserir('ev_compras', { data: $('c-data').value || hoje(), produto, descricao: $('c-desc').value.trim(), preco_kg: r2(preco), qtd_kg: r2(qtd), frete: r2(num('c-frete')), nota_fiscal: r2(num('c-nf')) });
+    if (!novo) return;
+    S.compras.push(novo);
+    ['c-produto', 'c-desc', 'c-preco', 'c-qtd'].forEach(i => { $(i).value = ''; }); $('c-frete').value = '0'; $('c-nf').value = '0'; totCompra();
+    render();
+  });
+
+  $('f-venda').addEventListener('submit', async e => {
+    e.preventDefault();
+    const produto = $('v-produto').value, cliente = $('v-cliente').value.trim(), preco = num('v-preco'), qtd = num('v-qtd'), pag = $('v-pag').value, data = $('v-data').value || hoje();
+    const ok = !!produto && !!cliente && preco > 0 && qtd > 0; $('e-venda').hidden = ok; if (!ok) return;
+    const venda = await inserir('ev_vendas', { data, produto, cliente, pagamento: pag, qtd_kg: r2(qtd), preco_kg: r2(preco) });
+    if (!venda) return;
+    S.vendas.push(venda);
+    if (pag === 'À vista') {
+      const p = await inserir('ev_pagamentos', { data, cliente, forma: 'À vista', valor: venda.total, obs: 'Pago na venda', venda_id: venda.id });
+      if (p) S.pagamentos.push(p);
+    }
+    ['v-cliente', 'v-qtd', 'v-preco'].forEach(i => { $(i).value = ''; }); totVenda();
+    render();
+  });
+
+  function updPag() {
+    const c = $('p-cliente').value;
+    if (!c) { $('p-saldo').value = ''; $('p-apos').value = ''; return; }
+    const x = C.saldos(S.vendas, S.pagamentos).find(y => y.cliente === c);
+    const s = x ? x.saldo : 0;
+    $('p-saldo').value = brl(s); $('p-apos').value = brl(r2(s - num('p-valor')));
+  }
+  $('p-valor').addEventListener('input', updPag);
+  $('p-cliente').addEventListener('change', updPag);
+  $('f-pag').addEventListener('submit', async e => {
+    e.preventDefault();
+    const cliente = $('p-cliente').value, valor = num('p-valor');
+    const ok = !!cliente && valor > 0; $('e-pag').hidden = ok; if (!ok) return;
+    const p = await inserir('ev_pagamentos', { data: $('p-data').value || hoje(), cliente, forma: $('p-forma').value, valor: r2(valor), obs: $('p-obs').value.trim() });
+    if (!p) return;
+    S.pagamentos.push(p);
+    $('p-valor').value = ''; $('p-obs').value = '';
+    render();
+  });
+  $('h-cliente').addEventListener('change', () => { S.filtro = $('h-cliente').value; render(); });
+  $('sel-mes').addEventListener('change', () => { S.mes = $('sel-mes').value; render(); });
+  $('meta').addEventListener('change', async () => {
+    const v = parseFloat($('meta').value); if (!isFinite(v) || v < 0 || v > 100) return;
+    const { error } = await sb.from('ev_config').upsert({ user_id: S.user.id, meta_margem: v });
+    if (error) { falhou(error); return; }
+    S.meta = v; render();
+  });
+
+  // ---------- Desenho ----------
+  function linha(tb, cells, onDel, extra) {
+    const tr = document.createElement('tr');
+    cells.forEach(c => { const td = document.createElement('td'); td.textContent = c.t; if (c.n) td.className = 'n'; if (c.cls) td.className = c.cls; tr.appendChild(td); });
+    if (onDel !== undefined) {
+      const td = document.createElement('td');
+      if (onDel) { const b = document.createElement('button'); b.type = 'button'; b.className = 'del'; b.textContent = '×'; b.setAttribute('aria-label', 'Excluir linha'); b.addEventListener('click', onDel); td.appendChild(b); }
+      tr.appendChild(td);
+    }
+    if (extra) extra(tr);
+    tb.appendChild(tr);
+  }
+  function preencherSelect(sel, valores, vazio, primeiro) {
+    const atual = sel.value;
+    sel.replaceChildren();
+    if (primeiro) sel.appendChild(new Option(primeiro[0], primeiro[1]));
+    if (!valores.length && vazio) sel.appendChild(new Option(vazio, ''));
+    valores.forEach(v => sel.appendChild(new Option(v.label || v, v.value != null ? v.value : v)));
+    const vals = valores.map(v => (v.value != null ? v.value : v));
+    if (vals.includes(atual) || (primeiro && atual === primeiro[1])) sel.value = atual;
+    sel.disabled = !valores.length && !primeiro;
+  }
+
+  function render() {
+    // Compras
+    const tbc = $('tb-compras'); tbc.replaceChildren();
+    $('vazio-compras').hidden = S.compras.length > 0;
+    [...S.compras].sort(ord).forEach(r => linha(tbc, [
+      { t: dataBR(r.data) }, { t: r.produto }, { t: r.descricao || '—' }, { t: brl(r.preco_kg), n: 1 }, { t: NUM.format(r.qtd_kg), n: 1 },
+      { t: brl(r.valor_produto), n: 1 }, { t: brl(r.frete), n: 1 }, { t: brl(r.nota_fiscal), n: 1 }, { t: brl(r.custo_total), n: 1 }
+    ], async () => { if (await apagar('ev_compras', r.id)) { S.compras = S.compras.filter(x => x.id !== r.id); render(); } }));
+    preencherSelect($('v-produto'), [...new Set(S.compras.map(r => r.produto))].sort(), 'Cadastre uma compra primeiro');
+
+    // Vendas
+    const tbv = $('tb-vendas'); tbv.replaceChildren();
+    $('vazio-vendas').hidden = S.vendas.length > 0;
+    [...S.vendas].sort(ord).forEach(r => linha(tbv, [
+      { t: dataBR(r.data) }, { t: r.cliente }, { t: r.produto }, { t: r.pagamento }, { t: NUM.format(r.qtd_kg), n: 1 }, { t: brl(r.preco_kg), n: 1 }, { t: brl(r.total), n: 1 }
+    ], async () => { if (await apagar('ev_vendas', r.id)) { S.vendas = S.vendas.filter(x => x.id !== r.id); S.pagamentos = S.pagamentos.filter(p => p.venda_id !== r.id); render(); } }));
+
+    // Saldos
+    const sal = C.saldos(S.vendas, S.pagamentos);
+    const clientes = sal.map(x => x.cliente).sort((a, b) => a.localeCompare(b));
+    const dl = $('lista-clientes'); dl.replaceChildren(...clientes.map(c => new Option(c)));
+    preencherSelect($('p-cliente'), clientes, 'Registre uma venda primeiro');
+    if (!clientes.includes(S.filtro)) S.filtro = '';
+    preencherSelect($('h-cliente'), clientes, null, ['Todos os clientes', '']);
+    $('h-cliente').value = S.filtro;
+    const ab = C.aberto(sal);
+    $('k-receber').textContent = brl(ab.total); $('k-nclientes').textContent = String(ab.clientes);
+    const tbs = $('tb-saldos'); tbs.replaceChildren();
+    $('vazio-saldos').hidden = sal.length > 0;
+    sal.forEach(r => linha(tbs, [
+      { t: r.cliente }, { t: brl(r.comprado), n: 1 }, { t: brl(r.pago), n: 1 }, { t: brl(r.saldo), n: 1 },
+      { t: r.situacao, cls: r.situacao === 'Em aberto' ? 'st-aberto' : (r.situacao === 'Crédito' ? 'st-credito' : 'st-quitado') },
+      { t: r.ultimo_pagamento ? dataBR(r.ultimo_pagamento) : '—' }
+    ], undefined, tr => {
+      tr.className = 'click' + (S.filtro === r.cliente ? ' sel' : '');
+      tr.addEventListener('click', () => { S.filtro = S.filtro === r.cliente ? '' : r.cliente; if (S.filtro) $('p-cliente').value = S.filtro; render(); });
+    }));
+    updPag();
+
+    // Histórico
+    const tbp = $('tb-pag'); tbp.replaceChildren();
+    const pags = S.pagamentos.filter(p => !S.filtro || String(p.cliente).trim() === S.filtro);
+    $('vazio-pag').hidden = pags.length > 0;
+    [...pags].sort(ord).forEach(r => linha(tbp, [
+      { t: dataBR(r.data) }, { t: r.cliente }, { t: r.forma }, { t: brl(r.valor), n: 1 }, { t: r.obs || '—' }
+    ], async () => { if (await apagar('ev_pagamentos', r.id)) { S.pagamentos = S.pagamentos.filter(x => x.id !== r.id); render(); } }));
+
+    // Resultado
+    const men = C.mensal(S.compras, S.vendas);
+    const lista = [...men].reverse().map(x => ({ value: x.mes, label: mesLabel(x.mes) }));
+    preencherSelect($('sel-mes'), lista, 'Sem vendas');
+    const res = C.resumo(men, S.mes, S.meta);
+    if (res.mes) $('sel-mes').value = res.mes;
+    if (document.activeElement !== $('meta')) $('meta').value = S.meta;
+    const put = (id, txt, neg) => { const el = $(id); el.textContent = txt; el.classList.toggle('neg', !!neg); };
+    put('k-fat', brl(res.faturamento)); put('k-custo', brl(res.custo));
+    put('k-lucro', brl(res.lucro), res.lucro < 0); put('k-margem', NUM.format(res.margem) + '%', res.margem < 0);
+    put('k-disp', brl(res.disponivel), res.disponivel < 0); put('k-meta', NUM.format(res.meta) + '%');
+    const d = { acima: ['▲ Acima do normal', 'acima'], normal: ['● Normal', ''], abaixo: ['▼ Abaixo do normal', 'abaixo'] }[res.desempenho] || ['Sem vendas no mês', ''];
+    const b = $('k-desemp'); b.className = 'badge' + (d[1] ? ' ' + d[1] : ''); b.textContent = d[0];
+    const tbm = $('tb-mensal'); tbm.replaceChildren();
+    [...men].reverse().forEach(r => linha(tbm, [{ t: mesLabel(r.mes) }, { t: brl(r.faturamento), n: 1 }, { t: brl(r.custo), n: 1 }, { t: brl(r.lucro), n: 1 }, { t: NUM.format(r.margem) + '%', n: 1 }]));
+    grafico(men, res.mes);
+  }
+
+  // Gráfico de barras agrupadas (SVG simples, sem biblioteca).
+  function grafico(meses, sel) {
+    const el = $('grafico'); el.replaceChildren();
+    if (!meses.length) { const p = document.createElement('p'); p.className = 'vazio'; p.textContent = 'O gráfico aparece quando houver vendas registradas.'; el.appendChild(p); return; }
+    const rows = meses.slice(-6);
+    const SER = [{ k: 'faturamento', n: 'Faturamento', c: 'var(--s1)' }, { k: 'custo', n: 'Custo das vendas', c: 'var(--s2)' }, { k: 'lucro', n: 'Lucro', c: 'var(--s3)' }];
+    const NS = 'http://www.w3.org/2000/svg';
+    const mk = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v)); (parent || svg).appendChild(n); return n; };
+    const W = Math.max(280, el.clientWidth || 600), H = 280, top = 10, bot = 28;
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('width', '100%'); svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Gráfico de barras por mês com faturamento, custo das vendas e lucro');
+    el.appendChild(svg);
+    const vals = rows.flatMap(r => SER.map(s => r[s.k]));
+    let lo = Math.min(0, ...vals), hi = Math.max(1, ...vals);
+    const passo = (() => { const raw = (hi - lo) / 5; const p = Math.pow(10, Math.floor(Math.log10(raw))); const f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; })();
+    lo = Math.floor(lo / passo) * passo; hi = Math.ceil(hi / passo) * passo;
+    const y = v => top + (hi - v) / (hi - lo) * (H - bot - top);
+    const fm = v => Math.abs(v) >= 1000 ? NUM.format(v / 1000) + ' mil' : NUM.format(v);
+    const ticks = []; for (let t = lo; t <= hi + 1e-9; t += passo) ticks.push(Math.round(t * 100) / 100);
+    let left = 30;
+    ticks.forEach(t => { const tx = mk('text', { class: 'tick' }); tx.textContent = fm(t); left = Math.max(left, tx.getComputedTextLength ? tx.getComputedTextLength() : 40); tx.remove(); });
+    left = Math.ceil(left) + 10;
+    ticks.forEach(t => {
+      mk('line', { x1: left, x2: W - 6, y1: y(t), y2: y(t), stroke: 'var(--grid)' });
+      const tx = mk('text', { class: 'tick', x: left - 6, y: y(t), dy: '0.32em', 'text-anchor': 'end' }); tx.textContent = fm(t);
+    });
+    mk('line', { x1: left, x2: W - 6, y1: y(0), y2: y(0), stroke: 'var(--axis)' });
+    const banda = (W - 6 - left) / rows.length, gap = banda * 0.25, bw = (banda - gap) / SER.length;
+    const wrap = el; const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; wrap.appendChild(tip);
+    rows.forEach((r, i) => {
+      const x0 = left + i * banda + gap / 2;
+      const g = mk('g', { opacity: !sel || sel === r.mes ? 1 : 0.55 });
+      SER.forEach((s, j) => { const v = r[s.k]; mk('rect', { x: x0 + j * bw + 1, width: Math.max(1, bw - 2), y: Math.min(y(0), y(v)), height: Math.max(1, Math.abs(y(v) - y(0))), rx: 3, fill: s.c }, g); });
+      const lb = mk('text', { class: 'tick', x: x0 + (banda - gap) / 2, y: H - 8, 'text-anchor': 'middle' }); lb.textContent = mesLabel(r.mes);
+      const hit = mk('rect', { x: left + i * banda, y: top, width: banda, height: H - bot - top, fill: 'transparent' });
+      const show = ev => {
+        tip.replaceChildren();
+        const t = document.createElement('b'); t.textContent = mesLabel(r.mes); tip.appendChild(t);
+        SER.forEach(s => { const l = document.createElement('div'); l.textContent = s.n + ': ' + brl(r[s.k]); tip.appendChild(l); });
+        const m = document.createElement('div'); m.textContent = 'Margem: ' + NUM.format(r.margem) + '%'; tip.appendChild(m);
+        tip.hidden = false;
+        const bx = wrap.getBoundingClientRect();
+        let lx = ev.clientX - bx.left + 12; lx = Math.min(lx, bx.width - tip.offsetWidth - 4);
+        tip.style.left = Math.max(4, lx) + 'px'; tip.style.top = Math.max(4, ev.clientY - bx.top - tip.offsetHeight - 8) + 'px';
+      };
+      hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show);
+      hit.addEventListener('pointerleave', () => { tip.hidden = true; });
+    });
+  }
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.user) grafico(C.mensal(S.compras, S.vendas), C.resumo(C.mensal(S.compras, S.vendas), S.mes, S.meta).mes); }, 150); });
+
+  // Início: o onAuthStateChange mostra a tela certa; se não houver sessão, mostra o login.
+  sb.auth.getSession().then(({ data }) => { if (!data.session && !recuperando) { mostrar('tela-login'); atualizarModo(); } });
+})();
