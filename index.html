@@ -108,8 +108,20 @@ details p{font-size:13px;color:var(--muted);margin:6px 0 0}
       <h1>EV Textil</h1>
       <p class="sub">Cadastre as compras de malha, registre as vendas e os pagamentos e veja o resultado do mês no fim da página.</p>
     </div>
-    <div class="row" style="align-items:center"><span class="sub" id="quem"></span><button class="btn ghost" id="sair" type="button">Sair</button></div>
+    <div class="row" style="align-items:center"><span class="sub" id="quem"></span><button class="btn ghost" id="trocar-senha" type="button">Trocar senha</button><button class="btn ghost" id="sair" type="button">Sair</button></div>
   </header>
+  <form class="card" id="f-trocar" hidden>
+    <h2>Trocar senha</h2>
+    <p class="hint">A nova senha vale para esta conta em todos os apps que usam este login.</p>
+    <div class="form">
+      <label>Nova senha<input type="password" id="t-senha" minlength="6" autocomplete="new-password"></label>
+      <label>Repita a nova senha<input type="password" id="t-senha2" minlength="6" autocomplete="new-password"></label>
+      <button class="btn" type="submit">Salvar nova senha</button>
+      <button class="btn ghost" type="button" id="t-cancelar">Cancelar</button>
+      <p class="erro" id="t-erro" hidden></p>
+      <p class="ok-msg" id="t-ok" hidden style="grid-column:1/-1">Senha trocada. Use a nova senha da próxima vez que entrar.</p>
+    </div>
+  </form>
 
   <section class="card" id="compras">
     <h2>1. Compras de malha (cadastro de produto)</h2>

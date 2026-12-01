@@ -80,6 +80,18 @@
     entrar();
   });
   $('sair').addEventListener('click', async () => { await sb.auth.signOut(); });
+  $('trocar-senha').addEventListener('click', () => { $('f-trocar').hidden = !$('f-trocar').hidden; $('t-erro').hidden = true; $('t-ok').hidden = true; });
+  $('t-cancelar').addEventListener('click', () => { $('f-trocar').hidden = true; $('t-senha').value = ''; $('t-senha2').value = ''; });
+  $('f-trocar').addEventListener('submit', async e => {
+    e.preventDefault();
+    const a = $('t-senha').value, b = $('t-senha2').value;
+    $('t-erro').hidden = true; $('t-ok').hidden = true;
+    if (a.length < 6) { $('t-erro').textContent = 'A senha precisa ter pelo menos 6 caracteres.'; $('t-erro').hidden = false; return; }
+    if (a !== b) { $('t-erro').textContent = 'As duas senhas não são iguais.'; $('t-erro').hidden = false; return; }
+    const { error } = await sb.auth.updateUser({ password: a });
+    if (error) { $('t-erro').textContent = msgErro(error); $('t-erro').hidden = false; return; }
+    $('t-senha').value = ''; $('t-senha2').value = ''; $('t-ok').hidden = false;
+  });
 
   let recuperando = false;
   sb.auth.onAuthStateChange((evento, sessao) => {
