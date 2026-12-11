@@ -219,13 +219,36 @@
     const valor = num('i-valor');
     const tipo = $('i-tipo').value === NOVO_TIPO ? $('i-novo').value.trim() : $('i-tipo').value;
     const ok = valor > 0 && !!tipo; $('e-inv').hidden = ok; if (!ok) return;
-    const novo = await inserir('ev_investimentos', { data: $('i-data').value || hoje(), tipo, valor: r2(valor), descricao: $('i-desc').value.trim() });
-    if (!novo) return;
-    S.investimentos.push(novo);
-    $('i-valor').value = ''; $('i-desc').value = ''; $('i-novo').value = '';
+    const row = { data: $('i-data').value || hoje(), tipo, valor: r2(valor), descricao: $('i-desc').value.trim() };
+    if (S.editInv) {
+      const { data, error } = await sb.from('ev_investimentos').update(row).eq('id', S.editInv).select().single();
+      if (error) { falhou(error); return; }
+      const alt = numeros(data);
+      S.investimentos = S.investimentos.map(x => (x.id === alt.id ? alt : x));
+      sairEdicaoInv();
+    } else {
+      const novo = await inserir('ev_investimentos', row);
+      if (!novo) return;
+      S.investimentos.push(novo);
+      $('i-valor').value = ''; $('i-desc').value = ''; $('i-novo').value = '';
+    }
     render();
     $('i-tipo').value = tipo; updTipo();
   });
+  function editarInv(r) {
+    S.editInv = r.id; S.apagarInv = null;
+    $('i-data').value = r.data; $('i-valor').value = r.valor; $('i-desc').value = r.descricao || ''; $('i-novo').value = '';
+    render();
+    $('i-tipo').value = r.tipo || 'Outros'; updTipo();
+    $('i-btn').textContent = 'Salvar alteração'; $('i-cancelar').hidden = false; $('i-editando').hidden = false;
+    $('f-inv').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function sairEdicaoInv() {
+    S.editInv = null;
+    $('i-btn').textContent = 'Adicionar investimento'; $('i-cancelar').hidden = true; $('i-editando').hidden = true;
+    $('i-valor').value = ''; $('i-desc').value = ''; $('i-novo').value = ''; $('i-data').value = hoje(); $('e-inv').hidden = true;
+  }
+  $('i-cancelar').addEventListener('click', () => { sairEdicaoInv(); render(); });
 
   // ---------- Desenho ----------
   function linha(tb, cells, onDel, extra) {
@@ -308,7 +331,22 @@
     updTipo();
     [...S.investimentos].sort(ord).forEach(r => linha(tbi, [
       { t: dataBR(r.data) }, { t: r.tipo || 'Outros' }, { t: brl(r.valor), n: 1 }, { t: r.descricao || '—' }
-    ], async () => { if (await apagar('ev_investimentos', r.id)) { S.investimentos = S.investimentos.filter(x => x.id !== r.id); render(); } }));
+    ], undefined, tr => {
+      if (S.editInv === r.id) tr.className = 'sel';
+      const td = document.createElement('td'); td.className = 'acoes';
+      const bE = document.createElement('button'); bE.type = 'button'; bE.className = 'mini'; bE.textContent = 'Editar';
+      bE.addEventListener('click', () => editarInv(r));
+      const confirmando = S.apagarInv === r.id;
+      const bA = document.createElement('button'); bA.type = 'button'; bA.className = 'mini' + (confirmando ? ' perigo' : '');
+      bA.textContent = confirmando ? 'Confirmar exclusão' : 'Apagar';
+      bA.addEventListener('click', async () => {
+        if (!confirmando) { S.apagarInv = r.id; render(); clearTimeout(S.tApagar); S.tApagar = setTimeout(() => { if (S.apagarInv === r.id) { S.apagarInv = null; render(); } }, 5000); return; }
+        S.apagarInv = null;
+        if (await apagar('ev_investimentos', r.id)) { S.investimentos = S.investimentos.filter(x => x.id !== r.id); if (S.editInv === r.id) sairEdicaoInv(); }
+        render();
+      });
+      td.append(bE, bA); tr.appendChild(td);
+    }));
     const invCompras = r2(S.compras.reduce((s, x) => s + (Number(x.custo_total) || 0), 0));
     const invOutros = r2(S.investimentos.reduce((s, x) => s + (Number(x.valor) || 0), 0));
     $('k-inv-compras').textContent = brl(invCompras);
