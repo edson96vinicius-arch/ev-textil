@@ -15,7 +15,7 @@
   const ord = (a, b) => String(b.data).localeCompare(String(a.data)) || String(b.criado_em || '').localeCompare(String(a.criado_em || ''));
   const SITE = location.origin + location.pathname;
 
-  const S = { user: null, compras: [], vendas: [], pagamentos: [], meta: 20, mes: '', filtro: '' };
+  const S = { user: null, compras: [], vendas: [], pagamentos: [], investimentos: [], meta: 20, mes: '', filtro: '' };
 
   function toast(msg) {
     const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -103,16 +103,18 @@
 
   // ---------- Dados ----------
   async function carregar() {
-    const [c, v, p, cfg] = await Promise.all([
+    const [c, v, p, cfg, inv] = await Promise.all([
       sb.from('ev_compras').select('*'),
       sb.from('ev_vendas').select('*'),
       sb.from('ev_pagamentos').select('*'),
-      sb.from('ev_config').select('*').maybeSingle()
+      sb.from('ev_config').select('*').maybeSingle(),
+      sb.from('ev_investimentos').select('*')
     ]);
-    const erro = c.error || v.error || p.error || cfg.error;
+    const erro = c.error || v.error || p.error || cfg.error || inv.error;
     if (erro) { toast('Não foi possível carregar os dados: ' + erro.message); return; }
     S.compras = c.data.map(numeros); S.vendas = v.data.map(numeros); S.pagamentos = p.data.map(numeros);
     S.meta = cfg.data ? Number(cfg.data.meta_margem) : 20;
+    S.investimentos = inv.data.map(numeros);
     render();
   }
   // O Supabase devolve números "numeric" como texto: converte.
@@ -125,7 +127,7 @@
     recuperando = false;
     mostrar('tela-app');
     $('quem').textContent = S.user.email || '';
-    ['c-data', 'v-data', 'p-data'].forEach(id => { if (!$(id).value) $(id).value = hoje(); });
+    ['c-data', 'v-data', 'p-data', 'i-data'].forEach(id => { if (!$(id).value) $(id).value = hoje(); });
     await carregar();
   }
   async function inserir(tabela, row) {
@@ -200,6 +202,17 @@
     S.meta = v; render();
   });
 
+  $('f-inv').addEventListener('submit', async e => {
+    e.preventDefault();
+    const valor = num('i-valor');
+    const ok = valor > 0; $('e-inv').hidden = ok; if (!ok) return;
+    const novo = await inserir('ev_investimentos', { data: $('i-data').value || hoje(), valor: r2(valor), descricao: $('i-desc').value.trim() });
+    if (!novo) return;
+    S.investimentos.push(novo);
+    $('i-valor').value = ''; $('i-desc').value = '';
+    render();
+  });
+
   // ---------- Desenho ----------
   function linha(tb, cells, onDel, extra) {
     const tr = document.createElement('tr');
@@ -270,6 +283,15 @@
     [...pags].sort(ord).forEach(r => linha(tbp, [
       { t: dataBR(r.data) }, { t: r.cliente }, { t: r.forma }, { t: brl(r.valor), n: 1 }, { t: r.obs || '—' }
     ], async () => { if (await apagar('ev_pagamentos', r.id)) { S.pagamentos = S.pagamentos.filter(x => x.id !== r.id); render(); } }));
+
+    // Investimentos
+    const tbi = $('tb-inv'); tbi.replaceChildren();
+    $('vazio-inv').hidden = S.investimentos.length > 0;
+    $('n-inv').textContent = String(S.investimentos.length);
+    [...S.investimentos].sort(ord).forEach(r => linha(tbi, [
+      { t: dataBR(r.data) }, { t: brl(r.valor), n: 1 }, { t: r.descricao || '—' }
+    ], async () => { if (await apagar('ev_investimentos', r.id)) { S.investimentos = S.investimentos.filter(x => x.id !== r.id); render(); } }));
+    $('k-investido').textContent = brl(r2(S.investimentos.reduce((s, x) => s + (Number(x.valor) || 0), 0)));
 
     // Resultado
     const men = C.mensal(S.compras, S.vendas);
