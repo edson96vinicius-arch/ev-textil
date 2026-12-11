@@ -291,7 +291,11 @@
     [...S.investimentos].sort(ord).forEach(r => linha(tbi, [
       { t: dataBR(r.data) }, { t: brl(r.valor), n: 1 }, { t: r.descricao || '—' }
     ], async () => { if (await apagar('ev_investimentos', r.id)) { S.investimentos = S.investimentos.filter(x => x.id !== r.id); render(); } }));
-    $('k-investido').textContent = brl(r2(S.investimentos.reduce((s, x) => s + (Number(x.valor) || 0), 0)));
+    const invCompras = r2(S.compras.reduce((s, x) => s + (Number(x.custo_total) || 0), 0));
+    const invOutros = r2(S.investimentos.reduce((s, x) => s + (Number(x.valor) || 0), 0));
+    $('k-inv-compras').textContent = brl(invCompras);
+    $('k-inv-outros').textContent = brl(invOutros);
+    $('k-investido').textContent = brl(r2(invCompras + invOutros));
 
     // Resultado
     const men = C.mensal(S.compras, S.vendas);
