@@ -250,6 +250,7 @@
     $('h-cliente').value = S.filtro;
     const ab = C.aberto(sal);
     $('k-receber').textContent = brl(ab.total); $('k-nclientes').textContent = String(ab.clientes);
+    $('k-pago').textContent = brl(r2(S.pagamentos.reduce((s, p) => s + (Number(p.valor) || 0), 0)));
     const tbs = $('tb-saldos'); tbs.replaceChildren();
     $('vazio-saldos').hidden = sal.length > 0;
     sal.forEach(r => linha(tbs, [
