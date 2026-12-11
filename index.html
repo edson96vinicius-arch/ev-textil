@@ -204,14 +204,17 @@ details p{font-size:13px;color:var(--muted);margin:6px 0 0}
     <p class="hint">As compras de malha já entram sozinhas no total investido. Aqui registre só os <b>outros investimentos</b> na loja (máquina, reforma, aluguel, capital de giro...), para nada ser contado duas vezes. Esses valores não mudam o lucro nem o resultado do mês.</p>
     <form id="f-inv" class="form">
       <label>Data<input type="date" id="i-data"></label>
+      <label>Tipo<select id="i-tipo"></select></label>
+      <label id="i-novo-box" hidden>Nome do novo tipo<input type="text" id="i-novo" maxlength="40" placeholder="Ex.: Máquina de costura"></label>
       <label>Valor (R$)<input type="number" min="0" step="0.01" inputmode="decimal" id="i-valor"></label>
-      <label>Descrição<input type="text" id="i-desc" maxlength="80" placeholder="Ex.: máquina, reforma, capital de giro"></label>
+      <label>Descrição (opcional)<input type="text" id="i-desc" maxlength="80" placeholder="Detalhe do investimento"></label>
+      <p class="hint" id="i-aviso-malha" hidden style="grid-column:1/-1;color:var(--warn)">Atenção: se essa malha já foi cadastrada em <b>1. Compras</b>, não registre aqui de novo, porque ela já entra sozinha no total investido.</p>
       <button class="btn" type="submit">Adicionar investimento</button>
-      <p class="erro" id="e-inv" hidden>Informe um valor maior que zero.</p>
+      <p class="erro" id="e-inv" hidden>Escolha o tipo e informe um valor maior que zero.</p>
     </form>
     <details id="det-inv"><summary>Ver outros investimentos registrados (<span id="n-inv">0</span>)</summary>
       <div class="scroll"><table>
-        <thead><tr><th>Data</th><th class="n">Valor</th><th>Descrição</th><th></th></tr></thead>
+        <thead><tr><th>Data</th><th>Tipo</th><th class="n">Valor</th><th>Descrição</th><th></th></tr></thead>
         <tbody id="tb-inv"></tbody>
       </table></div>
       <p class="vazio" id="vazio-inv" hidden>Nenhum investimento registrado ainda.</p>

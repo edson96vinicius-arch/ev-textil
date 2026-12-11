@@ -202,15 +202,29 @@
     S.meta = v; render();
   });
 
+  const TIPOS_BASE = ['Malha', 'Produtos', 'Outros'];
+  const NOVO_TIPO = '__novo__';
+  function tiposInv() {
+    const extras = [...new Set(S.investimentos.map(x => String(x.tipo || '').trim()).filter(t => t && !TIPOS_BASE.includes(t)))].sort((a, b) => a.localeCompare(b));
+    return [...TIPOS_BASE.slice(0, 2), ...extras, 'Outros'];
+  }
+  function updTipo() {
+    const v = $('i-tipo').value;
+    $('i-novo-box').hidden = v !== NOVO_TIPO;
+    $('i-aviso-malha').hidden = v !== 'Malha';
+  }
+  $('i-tipo').addEventListener('change', () => { updTipo(); if ($('i-tipo').value === NOVO_TIPO) $('i-novo').focus(); });
   $('f-inv').addEventListener('submit', async e => {
     e.preventDefault();
     const valor = num('i-valor');
-    const ok = valor > 0; $('e-inv').hidden = ok; if (!ok) return;
-    const novo = await inserir('ev_investimentos', { data: $('i-data').value || hoje(), valor: r2(valor), descricao: $('i-desc').value.trim() });
+    const tipo = $('i-tipo').value === NOVO_TIPO ? $('i-novo').value.trim() : $('i-tipo').value;
+    const ok = valor > 0 && !!tipo; $('e-inv').hidden = ok; if (!ok) return;
+    const novo = await inserir('ev_investimentos', { data: $('i-data').value || hoje(), tipo, valor: r2(valor), descricao: $('i-desc').value.trim() });
     if (!novo) return;
     S.investimentos.push(novo);
-    $('i-valor').value = ''; $('i-desc').value = '';
+    $('i-valor').value = ''; $('i-desc').value = ''; $('i-novo').value = '';
     render();
+    $('i-tipo').value = tipo; updTipo();
   });
 
   // ---------- Desenho ----------
@@ -288,8 +302,12 @@
     const tbi = $('tb-inv'); tbi.replaceChildren();
     $('vazio-inv').hidden = S.investimentos.length > 0;
     $('n-inv').textContent = String(S.investimentos.length);
+    const selT = $('i-tipo'); const atualT = selT.value;
+    selT.replaceChildren(...tiposInv().map(t => new Option(t, t)), new Option('+ Adicionar novo tipo...', NOVO_TIPO));
+    selT.value = atualT && [...selT.options].some(o => o.value === atualT) ? atualT : 'Malha';
+    updTipo();
     [...S.investimentos].sort(ord).forEach(r => linha(tbi, [
-      { t: dataBR(r.data) }, { t: brl(r.valor), n: 1 }, { t: r.descricao || '—' }
+      { t: dataBR(r.data) }, { t: r.tipo || 'Outros' }, { t: brl(r.valor), n: 1 }, { t: r.descricao || '—' }
     ], async () => { if (await apagar('ev_investimentos', r.id)) { S.investimentos = S.investimentos.filter(x => x.id !== r.id); render(); } }));
     const invCompras = r2(S.compras.reduce((s, x) => s + (Number(x.custo_total) || 0), 0));
     const invOutros = r2(S.investimentos.reduce((s, x) => s + (Number(x.valor) || 0), 0));
