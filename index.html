@@ -58,6 +58,7 @@ th{color:var(--muted);font-weight:500}
 tr.click{cursor:pointer} tr.click:hover td,tr.sel td{background:var(--bg)}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.legend i.ln{width:16px;height:3px;vertical-align:middle}
 .chartwrap{position:relative;min-height:290px}
 .tick{font-size:12px;fill:var(--muted)}
 .tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 16px rgba(0,0,0,.15);border-radius:var(--radius);padding:8px 10px;font-size:13px;white-space:nowrap}
@@ -149,8 +150,9 @@ details>summary{padding:4px 0}
       <div class="kpi"><span class="kl">Lucro</span><b class="kv" id="g-lucro">—</b><span class="ks"><b id="g-margem">—</b> de margem · disponível para reinvestir</span></div>
       <div class="kpi"><span class="kl">A receber</span><b class="kv" id="g-receber">—</b><span class="ks">Vendas que os clientes ainda vão pagar</span></div>
     </div>
-    <h3>Mês a mês</h3>
-    <div class="legend"><span><i style="background:var(--s1)"></i>Investido</span><span><i style="background:var(--s2)"></i>Faturado</span><span><i style="background:var(--s4)"></i>Gastos (custo da malha vendida)</span><span><i style="background:var(--s3)"></i>Lucro</span></div>
+    <h3>Investido x faturado ao longo do tempo</h3>
+    <p class="hint">Valores somados desde o início. Quando a linha do faturado passa a do investido, as vendas já cobriram todo o investimento.</p>
+    <div class="legend"><span><i class="ln" style="background:var(--s1)"></i>Investido</span><span><i class="ln" style="background:var(--s2)"></i>Faturado</span></div>
     <div class="chartwrap" id="grafico"></div>
     <details id="det-mes"><summary>Ver detalhes de um mês (desempenho e meta)</summary>
       <div class="bar" style="margin-top:10px">

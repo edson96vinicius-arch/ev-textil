@@ -104,7 +104,21 @@
     return { nivel: 'ruim', titulo: '● Atenção: o faturado ainda está bem abaixo do investido' };
   }
 
-  const api = { r2, custoPorKg, mensal, resumo, saldos, aberto, geral, saude };
+  // Investido e faturado acumulados, data a data (para o gráfico de linhas).
+  function acumulado(compras, vendas, investimentos) {
+    const d = {};
+    const pega = k => (d[k] = d[k] || { data: k, inv: 0, fat: 0 });
+    compras.forEach(c => { pega(String(c.data)).inv += Number(c.custo_total) || 0; });
+    investimentos.forEach(i => { pega(String(i.data)).inv += Number(i.valor) || 0; });
+    vendas.forEach(v => { pega(String(v.data)).fat += (Number(v.qtd_kg) || 0) * (Number(v.preco_kg) || 0); });
+    let inv = 0, fat = 0;
+    return Object.values(d).sort((a, b) => (a.data < b.data ? -1 : 1)).map(x => {
+      inv += x.inv; fat += x.fat;
+      return { data: x.data, investido: r2(inv), faturado: r2(fat) };
+    });
+  }
+
+  const api = { r2, custoPorKg, mensal, resumo, saldos, aberto, geral, saude, acumulado };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.EVCalc = api;
 })(this);

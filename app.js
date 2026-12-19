@@ -394,59 +394,77 @@
     const b = $('k-desemp'); b.className = 'badge' + (d[1] ? ' ' + d[1] : ''); b.textContent = d[0];
     const tbm = $('tb-mensal'); tbm.replaceChildren();
     [...men].reverse().forEach(r => linha(tbm, [{ t: mesLabel(r.mes) }, { t: brl(r.faturamento), n: 1 }, { t: brl(r.custo), n: 1 }, { t: brl(r.lucro), n: 1 }, { t: NUM.format(r.margem) + '%', n: 1 }]));
-    grafico(G.meses);
+    grafico(C.acumulado(S.compras, S.vendas, S.investimentos));
   }
 
-  // Gráfico de barras agrupadas (SVG simples, sem biblioteca).
-  function grafico(meses) {
+  // Gráfico de linhas: investido e faturado acumulados (SVG simples, sem biblioteca).
+  function grafico(pontos) {
     const el = $('grafico'); el.replaceChildren();
-    if (!meses.length) { const p = document.createElement('p'); p.className = 'vazio'; p.textContent = 'O gráfico aparece quando houver compras ou vendas registradas.'; el.appendChild(p); return; }
-    const rows = meses.slice(-6); const sel = null;
-    const SER = [{ k: 'investido', n: 'Investido', c: 'var(--s1)' }, { k: 'faturado', n: 'Faturado', c: 'var(--s2)' }, { k: 'gastos', n: 'Gastos', c: 'var(--s4)' }, { k: 'lucro', n: 'Lucro', c: 'var(--s3)' }];
+    if (!pontos.length) { const p = document.createElement('p'); p.className = 'vazio'; p.textContent = 'O gráfico aparece quando houver compras ou vendas registradas.'; el.appendChild(p); return; }
+    const SER = [{ k: 'investido', n: 'Investido', c: 'var(--s1)' }, { k: 'faturado', n: 'Faturado', c: 'var(--s2)' }];
     const NS = 'http://www.w3.org/2000/svg';
     const mk = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v)); (parent || svg).appendChild(n); return n; };
-    const W = Math.max(280, el.clientWidth || 600), H = 280, top = 10, bot = 28;
+    const W = Math.max(280, el.clientWidth || 600), H = 280, top = 14, bot = 28;
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('width', '100%'); svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', 'Gráfico de barras por mês com investido, faturado, gastos e lucro');
+    svg.setAttribute('aria-label', 'Gráfico de linhas com investido e faturado acumulados ao longo do tempo');
     el.appendChild(svg);
-    const vals = rows.flatMap(r => SER.map(s => r[s.k]));
-    let lo = Math.min(0, ...vals), hi = Math.max(1, ...vals);
-    const passo = (() => { const raw = (hi - lo) / 5; const p = Math.pow(10, Math.floor(Math.log10(raw))); const f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; })();
-    lo = Math.floor(lo / passo) * passo; hi = Math.ceil(hi / passo) * passo;
-    const y = v => top + (hi - v) / (hi - lo) * (H - bot - top);
+    const hiV = Math.max(1, ...pontos.flatMap(p => SER.map(s => p[s.k])));
+    const passo = (() => { const raw = hiV / 5; const p = Math.pow(10, Math.floor(Math.log10(raw))); const f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; })();
+    const hi = Math.ceil(hiV / passo) * passo;
+    const y = v => top + (hi - v) / hi * (H - bot - top);
     const fm = v => Math.abs(v) >= 1000 ? NUM.format(v / 1000) + ' mil' : NUM.format(v);
-    const ticks = []; for (let t = lo; t <= hi + 1e-9; t += passo) ticks.push(Math.round(t * 100) / 100);
+    const ticks = []; for (let t = 0; t <= hi + 1e-9; t += passo) ticks.push(Math.round(t * 100) / 100);
     let left = 30;
     ticks.forEach(t => { const tx = mk('text', { class: 'tick' }); tx.textContent = fm(t); left = Math.max(left, tx.getComputedTextLength ? tx.getComputedTextLength() : 40); tx.remove(); });
     left = Math.ceil(left) + 10;
+    const right = W - 12;
+    // eixo x pelo tempo real (dias)
+    const dia = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+    const t0 = dia(pontos[0].data), t1 = dia(pontos[pontos.length - 1].data);
+    const x = s => (t1 === t0 ? (left + right) / 2 : left + (dia(s) - t0) / (t1 - t0) * (right - left));
     ticks.forEach(t => {
-      mk('line', { x1: left, x2: W - 6, y1: y(t), y2: y(t), stroke: 'var(--grid)' });
+      mk('line', { x1: left, x2: right, y1: y(t), y2: y(t), stroke: 'var(--grid)' });
       const tx = mk('text', { class: 'tick', x: left - 6, y: y(t), dy: '0.32em', 'text-anchor': 'end' }); tx.textContent = fm(t);
     });
-    mk('line', { x1: left, x2: W - 6, y1: y(0), y2: y(0), stroke: 'var(--axis)' });
-    const banda = (W - 6 - left) / rows.length, gap = banda * 0.25, bw = (banda - gap) / SER.length;
-    const wrap = el; const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; wrap.appendChild(tip);
-    rows.forEach((r, i) => {
-      const x0 = left + i * banda + gap / 2;
-      const g = mk('g', { opacity: !sel || sel === r.mes ? 1 : 0.55 });
-      SER.forEach((s, j) => { const v = r[s.k]; mk('rect', { x: x0 + j * bw + 1, width: Math.max(1, bw - 2), y: Math.min(y(0), y(v)), height: Math.max(1, Math.abs(y(v) - y(0))), rx: 3, fill: s.c }, g); });
-      const lb = mk('text', { class: 'tick', x: x0 + (banda - gap) / 2, y: H - 8, 'text-anchor': 'middle' }); lb.textContent = mesLabel(r.mes);
-      const hit = mk('rect', { x: left + i * banda, y: top, width: banda, height: H - bot - top, fill: 'transparent' });
-      const show = ev => {
-        tip.replaceChildren();
-        const t = document.createElement('b'); t.textContent = mesLabel(r.mes); tip.appendChild(t);
-        SER.forEach(s => { const l = document.createElement('div'); l.textContent = s.n + ': ' + brl(r[s.k]); tip.appendChild(l); });
-        tip.hidden = false;
-        const bx = wrap.getBoundingClientRect();
-        let lx = ev.clientX - bx.left + 12; lx = Math.min(lx, bx.width - tip.offsetWidth - 4);
-        tip.style.left = Math.max(4, lx) + 'px'; tip.style.top = Math.max(4, ev.clientY - bx.top - tip.offsetHeight - 8) + 'px';
-      };
-      hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show);
-      hit.addEventListener('pointerleave', () => { tip.hidden = true; });
+    mk('line', { x1: left, x2: right, y1: y(0), y2: y(0), stroke: 'var(--axis)' });
+    // rótulos de data: primeiro, último e alguns no meio, sem se encostarem
+    const dataCurta = s => s.slice(8, 10) + '/' + s.slice(5, 7);
+    let ultimoX = -1e9;
+    const idx = pontos.length <= 2 ? pontos.map((_, i) => i) : [0, ...pontos.map((_, i) => i).slice(1, -1), pontos.length - 1];
+    const marcados = [];
+    idx.forEach(i => {
+      const px = x(pontos[i].data);
+      if (px - ultimoX < 48 && i !== pontos.length - 1) return;
+      if (i === pontos.length - 1 && marcados.length && px - ultimoX < 48) marcados.pop().remove();
+      const tx = mk('text', { class: 'tick', x: px, y: H - 8, 'text-anchor': i === 0 && pontos.length > 1 ? 'start' : (i === pontos.length - 1 && pontos.length > 1 ? 'end' : 'middle') });
+      tx.textContent = dataCurta(pontos[i].data); marcados.push(tx); ultimoX = px;
     });
+    SER.forEach(s => {
+      const d = pontos.map((p, i) => (i ? 'L' : 'M') + x(p.data).toFixed(1) + ' ' + y(p[s.k]).toFixed(1)).join(' ');
+      mk('path', { d, fill: 'none', stroke: s.c, 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+      pontos.forEach(p => mk('circle', { cx: x(p.data), cy: y(p[s.k]), r: 4, fill: s.c, stroke: 'var(--panel)', 'stroke-width': 2 }));
+    });
+    // linha guia + tooltip no ponto mais próximo
+    const guia = mk('line', { y1: top, y2: H - bot, stroke: 'var(--axis)', 'stroke-dasharray': '3 3', visibility: 'hidden' });
+    const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; el.appendChild(tip);
+    const hit = mk('rect', { x: left - 10, y: top, width: right - left + 20, height: H - bot - top, fill: 'transparent' });
+    const show = ev => {
+      const r = svg.getBoundingClientRect(); const mx = (ev.clientX - r.left) * W / r.width;
+      let best = pontos[0]; pontos.forEach(p => { if (Math.abs(x(p.data) - mx) < Math.abs(x(best.data) - mx)) best = p; });
+      guia.setAttribute('x1', x(best.data)); guia.setAttribute('x2', x(best.data)); guia.setAttribute('visibility', 'visible');
+      tip.replaceChildren();
+      const t = document.createElement('b'); t.textContent = dataBR(best.data); tip.appendChild(t);
+      SER.forEach(s => { const l = document.createElement('div'); l.textContent = s.n + ' até aqui: ' + brl(best[s.k]); tip.appendChild(l); });
+      tip.hidden = false;
+      const bx = el.getBoundingClientRect();
+      let lx = ev.clientX - bx.left + 12; lx = Math.min(lx, bx.width - tip.offsetWidth - 4);
+      tip.style.left = Math.max(4, lx) + 'px'; tip.style.top = Math.max(4, ev.clientY - bx.top - tip.offsetHeight - 8) + 'px';
+    };
+    hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show);
+    hit.addEventListener('pointerleave', () => { tip.hidden = true; guia.setAttribute('visibility', 'hidden'); });
   }
-  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.user) grafico(C.geral(S.compras, S.vendas, S.investimentos).meses); }, 150); });
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.user) grafico(C.acumulado(S.compras, S.vendas, S.investimentos)); }, 150); });
 
   // Início: o onAuthStateChange mostra a tela certa; se não houver sessão, mostra o login.
   sb.auth.getSession().then(({ data }) => { if (!data.session && !recuperando) { mostrar('tela-login'); atualizarModo(); } });
