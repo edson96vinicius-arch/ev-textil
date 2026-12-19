@@ -353,6 +353,32 @@
     $('k-inv-outros').textContent = brl(invOutros);
     $('k-investido').textContent = brl(r2(invCompras + invOutros));
 
+    // Visão geral e comparativo
+    const G = C.geral(S.compras, S.vendas, S.investimentos);
+    const putG = (id, txt, neg) => { const el = $(id); el.textContent = txt; el.classList.toggle('neg', !!neg); };
+    putG('g-fat', brl(G.fat)); putG('g-inv', brl(G.inv));
+    putG('g-lucro', brl(G.lucro), G.lucro < 0); putG('g-margem', NUM.format(G.margem) + '%', G.margem < 0);
+    putG('g-receber', brl(ab.total));
+    const frase = $('v-frase'); frase.replaceChildren();
+    const fb = t => { const b = document.createElement('b'); b.textContent = t; return b; };
+    if (G.inv > 0 || G.fat > 0) {
+      frase.append('A loja já faturou ', fb(brl(G.fat)), ' e teve ', fb(brl(G.lucro)), ' de lucro. ');
+      if (G.inv > 0) frase.append('O faturado equivale a ', fb(Math.round(G.cobertura) + '%'), ' de tudo o que foi investido (', fb(brl(G.inv)), ').');
+    } else frase.textContent = 'Cadastre a primeira compra e a primeira venda para ver o resumo da loja.';
+    const mx = Math.max(G.inv, G.fat, 1);
+    $('c-bar-inv').style.width = (G.inv / mx * 100) + '%'; $('c-bar-fat').style.width = (G.fat / mx * 100) + '%';
+    $('c-inv').textContent = brl(G.inv); $('c-fat').textContent = brl(G.fat);
+    const sd = C.saude(G); const cs = $('c-saude'); cs.className = 'saude' + (sd.nivel ? ' ' + sd.nivel : ''); cs.textContent = sd.titulo;
+    const ct = $('c-texto'); ct.replaceChildren();
+    if (G.inv > 0) {
+      const falta = r2(G.inv - G.fat);
+      ct.append('O faturado cobre ', fb(Math.round(G.cobertura) + '%'), ' do investido. ');
+      if (falta > 0) ct.append('Faltam ', fb(brl(falta)), ' em vendas para alcançar o valor investido. ');
+      else ct.append('As vendas já superaram o investido em ', fb(brl(-falta)), '. ');
+      ct.append('Retorno sobre o investimento até agora: ', fb(Math.round(G.roi) + '%'), ' (lucro ÷ investido).');
+    }
+    $('n-compras').textContent = String(S.compras.length); $('n-vendas').textContent = String(S.vendas.length); $('n-pag').textContent = String(S.pagamentos.length);
+
     // Resultado
     const men = C.mensal(S.compras, S.vendas);
     const lista = [...men].reverse().map(x => ({ value: x.mes, label: mesLabel(x.mes) }));
@@ -368,21 +394,21 @@
     const b = $('k-desemp'); b.className = 'badge' + (d[1] ? ' ' + d[1] : ''); b.textContent = d[0];
     const tbm = $('tb-mensal'); tbm.replaceChildren();
     [...men].reverse().forEach(r => linha(tbm, [{ t: mesLabel(r.mes) }, { t: brl(r.faturamento), n: 1 }, { t: brl(r.custo), n: 1 }, { t: brl(r.lucro), n: 1 }, { t: NUM.format(r.margem) + '%', n: 1 }]));
-    grafico(men, res.mes);
+    grafico(G.meses);
   }
 
   // Gráfico de barras agrupadas (SVG simples, sem biblioteca).
-  function grafico(meses, sel) {
+  function grafico(meses) {
     const el = $('grafico'); el.replaceChildren();
-    if (!meses.length) { const p = document.createElement('p'); p.className = 'vazio'; p.textContent = 'O gráfico aparece quando houver vendas registradas.'; el.appendChild(p); return; }
-    const rows = meses.slice(-6);
-    const SER = [{ k: 'faturamento', n: 'Faturamento', c: 'var(--s1)' }, { k: 'custo', n: 'Custo das vendas', c: 'var(--s2)' }, { k: 'lucro', n: 'Lucro', c: 'var(--s3)' }];
+    if (!meses.length) { const p = document.createElement('p'); p.className = 'vazio'; p.textContent = 'O gráfico aparece quando houver compras ou vendas registradas.'; el.appendChild(p); return; }
+    const rows = meses.slice(-6); const sel = null;
+    const SER = [{ k: 'investido', n: 'Investido', c: 'var(--s1)' }, { k: 'faturado', n: 'Faturado', c: 'var(--s2)' }, { k: 'gastos', n: 'Gastos', c: 'var(--s4)' }, { k: 'lucro', n: 'Lucro', c: 'var(--s3)' }];
     const NS = 'http://www.w3.org/2000/svg';
     const mk = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v)); (parent || svg).appendChild(n); return n; };
     const W = Math.max(280, el.clientWidth || 600), H = 280, top = 10, bot = 28;
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('width', '100%'); svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', 'Gráfico de barras por mês com faturamento, custo das vendas e lucro');
+    svg.setAttribute('aria-label', 'Gráfico de barras por mês com investido, faturado, gastos e lucro');
     el.appendChild(svg);
     const vals = rows.flatMap(r => SER.map(s => r[s.k]));
     let lo = Math.min(0, ...vals), hi = Math.max(1, ...vals);
@@ -411,7 +437,6 @@
         tip.replaceChildren();
         const t = document.createElement('b'); t.textContent = mesLabel(r.mes); tip.appendChild(t);
         SER.forEach(s => { const l = document.createElement('div'); l.textContent = s.n + ': ' + brl(r[s.k]); tip.appendChild(l); });
-        const m = document.createElement('div'); m.textContent = 'Margem: ' + NUM.format(r.margem) + '%'; tip.appendChild(m);
         tip.hidden = false;
         const bx = wrap.getBoundingClientRect();
         let lx = ev.clientX - bx.left + 12; lx = Math.min(lx, bx.width - tip.offsetWidth - 4);
@@ -421,7 +446,7 @@
       hit.addEventListener('pointerleave', () => { tip.hidden = true; });
     });
   }
-  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.user) grafico(C.mensal(S.compras, S.vendas), C.resumo(C.mensal(S.compras, S.vendas), S.mes, S.meta).mes); }, 150); });
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.user) grafico(C.geral(S.compras, S.vendas, S.investimentos).meses); }, 150); });
 
   // Início: o onAuthStateChange mostra a tela certa; se não houver sessão, mostra o login.
   sb.auth.getSession().then(({ data }) => { if (!data.session && !recuperando) { mostrar('tela-login'); atualizarModo(); } });

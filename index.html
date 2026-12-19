@@ -12,14 +12,14 @@
   color-scheme:light;
   --bg:#f5f4ef; --panel:#fcfcfb; --fg:#0b0b0b; --muted:#52514e; --line:#e2e0d8;
   --ok:#0b7a0b; --bad:#c22f2f; --warn:#a86500;
-  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --grid:#ecebe5; --axis:#b9b7ad;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --grid:#ecebe5; --axis:#b9b7ad;
   --radius:10px; --sans:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif; --serif:'Fraunces',Georgia,serif;
 }
 @media (prefers-color-scheme:dark){:root{
   color-scheme:dark;
   --bg:#121211; --panel:#1a1a19; --fg:#f0efec; --muted:#c3c2b7; --line:#33322f;
   --ok:#3cc23c; --bad:#ef6b6b; --warn:#e0a33a;
-  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --grid:#2a2a28; --axis:#55544f;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --grid:#2a2a28; --axis:#55544f;
 }}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.45}
@@ -73,6 +73,19 @@ details p{font-size:13px;color:var(--muted);margin:6px 0 0}
 .mini.perigo{border-color:var(--bad);color:var(--bad);font-weight:600}
 td.acoes{text-align:right;white-space:nowrap}
 td.acoes .mini+.mini{margin-left:6px}
+.resumo{margin:0;font-size:16px;line-height:1.5}
+.resumo b{font-variant-numeric:tabular-nums}
+.kpis4{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+@media (max-width:520px){.kpis4{grid-template-columns:1fr 1fr;gap:8px}.kpis4 .kpi{padding:10px}.kpis4 .kv{font-size:19px}}
+.comp{border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:10px}
+.cbar{display:grid;grid-template-columns:70px 1fr auto;gap:10px;align-items:center;font-size:13px}
+.cl{color:var(--muted)}
+.ctrack{height:14px;background:var(--bg);border-radius:4px;overflow:hidden}
+.ctrack i{display:block;height:100%;border-radius:4px;width:0}
+.cv{font-variant-numeric:tabular-nums;min-width:110px;text-align:right}
+.saude{margin:0;font-weight:600}
+.saude.bom{color:var(--ok)} .saude.medio{color:var(--warn)} .saude.ruim{color:var(--bad)}
+details>summary{padding:4px 0}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -110,7 +123,7 @@ td.acoes .mini+.mini{margin-left:6px}
   <header class="top">
     <div>
       <h1>EV Textil</h1>
-      <p class="sub">Cadastre as compras de malha, registre as vendas e os pagamentos e veja o resultado do mês no fim da página.</p>
+      <p class="sub">O resumo da loja fica logo abaixo. Depois vêm os cadastros de compras, vendas, pagamentos e investimentos.</p>
     </div>
     <div class="row" style="align-items:center"><span class="sub" id="quem"></span><button class="btn ghost" id="trocar-senha" type="button">Trocar senha</button><button class="btn ghost" id="sair" type="button">Sair</button></div>
   </header>
@@ -126,6 +139,41 @@ td.acoes .mini+.mini{margin-left:6px}
       <p class="ok-msg" id="t-ok" hidden style="grid-column:1/-1">Senha trocada. Use a nova senha da próxima vez que entrar.</p>
     </div>
   </form>
+
+  <section class="card" id="visao">
+    <h2>Visão geral da loja</h2>
+    <p class="resumo" id="v-frase">—</p>
+    <div class="kpis kpis4">
+      <div class="kpi"><span class="kl">Faturado</span><b class="kv" id="g-fat">—</b><span class="ks">Total vendido desde o início</span></div>
+      <div class="kpi"><span class="kl">Investido</span><b class="kv" id="g-inv">—</b><span class="ks">Compras de malha + outros investimentos</span></div>
+      <div class="kpi"><span class="kl">Lucro</span><b class="kv" id="g-lucro">—</b><span class="ks"><b id="g-margem">—</b> de margem · disponível para reinvestir</span></div>
+      <div class="kpi"><span class="kl">A receber</span><b class="kv" id="g-receber">—</b><span class="ks">Vendas que os clientes ainda vão pagar</span></div>
+    </div>
+    <h3>Mês a mês</h3>
+    <div class="legend"><span><i style="background:var(--s1)"></i>Investido</span><span><i style="background:var(--s2)"></i>Faturado</span><span><i style="background:var(--s4)"></i>Gastos (custo da malha vendida)</span><span><i style="background:var(--s3)"></i>Lucro</span></div>
+    <div class="chartwrap" id="grafico"></div>
+    <details id="det-mes"><summary>Ver detalhes de um mês (desempenho e meta)</summary>
+      <div class="bar" style="margin-top:10px">
+        <label>Mês<select id="sel-mes"></select></label>
+        <label>Meta de margem (%)<input type="number" id="meta" min="0" max="100" step="1"></label>
+      </div>
+      <div class="kpis" style="margin-top:10px">
+        <div class="kpi"><span class="kl">Faturamento</span><b class="kv" id="k-fat">—</b><span class="ks">Total vendido no mês</span></div>
+        <div class="kpi"><span class="kl">Custo das vendas</span><b class="kv" id="k-custo">—</b><span class="ks">Custo da malha vendida (com frete e nota)</span></div>
+        <div class="kpi"><span class="kl">Lucro</span><b class="kv" id="k-lucro">—</b><span class="ks"><b id="k-margem">—</b> de margem sobre o faturamento</span></div>
+        <div class="kpi"><span class="kl">Disponível para novos investimentos</span><b class="kv" id="k-disp">—</b><span class="ks">Vendas do mês menos o custo</span></div>
+        <div class="kpi"><span class="kl">Desempenho do mês</span><b class="badge" id="k-desemp">—</b><span class="ks">Meta de margem: <b id="k-meta">—</b></span></div>
+      </div>
+      <div class="scroll" style="margin-top:10px"><table>
+        <thead><tr><th>Mês</th><th class="n">Faturamento</th><th class="n">Custo das vendas</th><th class="n">Lucro</th><th class="n">Margem</th></tr></thead>
+        <tbody id="tb-mensal"></tbody></table></div>
+    </details>
+    <details><summary>Como os números são calculados</summary>
+      <p>Faturado: soma de todas as vendas (kg × preço por kg). Investido: custo total das compras de malha (com frete e nota) mais os outros investimentos.</p>
+      <p>Gastos: custo da malha que foi vendida, pelo custo médio por kg de cada produto. Lucro: faturado menos esses gastos. Margem: lucro ÷ faturado.</p>
+      <p>Desempenho do mês: compara a margem do mês com a meta. Mais de 5 pontos acima da meta é acima do normal, mais de 5 abaixo é abaixo do normal, entre os dois é normal.</p>
+    </details>
+  </section>
 
   <section class="card" id="compras">
     <h2>1. Compras de malha (cadastro de produto)</h2>
@@ -143,11 +191,13 @@ td.acoes .mini+.mini{margin-left:6px}
       <button class="btn" type="submit">Adicionar compra</button>
       <p class="erro" id="e-compra" hidden>Preencha produto, preço por kg e quantidade (maiores que zero).</p>
     </form>
+    <details><summary>Ver compras cadastradas (<span id="n-compras">0</span>)</summary>
     <div class="scroll"><table>
       <thead><tr><th>Data</th><th>Produto</th><th>Descrição</th><th class="n">Preço/kg</th><th class="n">Kg</th><th class="n">Valor do produto</th><th class="n">Frete</th><th class="n">Nota fiscal</th><th class="n">Custo total</th><th></th></tr></thead>
       <tbody id="tb-compras"></tbody>
     </table></div>
     <p class="vazio" id="vazio-compras" hidden>Nenhuma compra cadastrada ainda.</p>
+    </details>
   </section>
 
   <section class="card" id="vendas">
@@ -165,11 +215,13 @@ td.acoes .mini+.mini{margin-left:6px}
       <p class="erro" id="e-venda" hidden>Escolha o produto e preencha cliente, quantidade e preço por kg (maiores que zero).</p>
     </form>
     <datalist id="lista-clientes"></datalist>
+    <details><summary>Ver vendas registradas (<span id="n-vendas">0</span>)</summary>
     <div class="scroll"><table>
       <thead><tr><th>Data</th><th>Cliente</th><th>Produto</th><th>Pagamento</th><th class="n">Kg</th><th class="n">Preço/kg</th><th class="n">Total</th><th></th></tr></thead>
       <tbody id="tb-vendas"></tbody>
     </table></div>
     <p class="vazio" id="vazio-vendas" hidden>Nenhuma venda registrada ainda.</p>
+    </details>
   </section>
 
   <section class="card" id="pagamentos">
@@ -187,19 +239,20 @@ td.acoes .mini+.mini{margin-left:6px}
       <p class="erro" id="e-pag" hidden>Escolha o cliente e informe um valor maior que zero.</p>
     </form>
     <h3>Saldo de cada cliente</h3>
-    <p class="hint">Toque em um cliente para ver só os pagamentos dele.</p>
+    <p class="hint">Toque em um cliente para ver só os pagamentos dele no histórico.</p>
     <div class="scroll"><table>
       <thead><tr><th>Cliente</th><th class="n">Total comprado</th><th class="n">Total pago</th><th class="n">Saldo devedor</th><th>Situação</th><th>Último pagamento</th></tr></thead>
       <tbody id="tb-saldos"></tbody>
     </table></div>
     <p class="vazio" id="vazio-saldos" hidden>Os saldos aparecem quando houver vendas registradas.</p>
-    <h3>Histórico de pagamentos</h3>
-    <div class="bar"><label>Mostrar<select id="h-cliente"></select></label></div>
+    <details id="det-hist"><summary>Ver histórico de pagamentos (<span id="n-pag">0</span>)</summary>
+    <div class="bar" style="margin-top:10px"><label>Mostrar<select id="h-cliente"></select></label></div>
     <div class="scroll"><table>
       <thead><tr><th>Data</th><th>Cliente</th><th>Forma</th><th class="n">Valor</th><th>Observação</th><th></th></tr></thead>
       <tbody id="tb-pag"></tbody>
     </table></div>
     <p class="vazio" id="vazio-pag" hidden>Nenhum pagamento registrado ainda.</p>
+    </details>
     <div class="kpis"><div class="kpi"><span class="kl">Total a receber dos clientes</span><b class="kv" id="k-receber">—</b><span class="ks"><b id="k-nclientes">—</b> cliente(s) com saldo em aberto</span></div><div class="kpi"><span class="kl">Total pago</span><b class="kv" id="k-pago">—</b><span class="ks">Soma de todos os pagamentos recebidos até o momento</span></div></div>
   </section>
 
@@ -226,33 +279,16 @@ td.acoes .mini+.mini{margin-left:6px}
       <p class="vazio" id="vazio-inv" hidden>Nenhum investimento registrado ainda.</p>
     </details>
     <div class="kpis"><div class="kpi"><span class="kl">Total investido</span><b class="kv" id="k-investido">—</b><span class="ks">Compras de malha: <b id="k-inv-compras">—</b><br>Outros investimentos: <b id="k-inv-outros">—</b></span></div></div>
+    <div class="comp" id="comparativo">
+      <h3>Investido x faturado</h3>
+      <div class="cbar"><span class="cl">Investido</span><div class="ctrack"><i id="c-bar-inv" style="background:var(--s1)"></i></div><b class="cv" id="c-inv">—</b></div>
+      <div class="cbar"><span class="cl">Faturado</span><div class="ctrack"><i id="c-bar-fat" style="background:var(--s2)"></i></div><b class="cv" id="c-fat">—</b></div>
+      <p class="saude" id="c-saude">—</p>
+      <p class="hint" id="c-texto">—</p>
+      <p class="hint">Como ler: quando o faturado passa do investido, as vendas já trouxeram de volta todo o dinheiro colocado na loja. O retorno sobre o investimento mostra quanto de lucro cada R$ 100 investidos já geraram.</p>
+    </div>
   </section>
 
-  <section class="card" id="resultado">
-    <h2>5. Resultado do mês</h2>
-    <div class="bar">
-      <label>Mês<select id="sel-mes"></select></label>
-      <label>Meta de margem (%)<input type="number" id="meta" min="0" max="100" step="1"></label>
-    </div>
-    <div class="kpis">
-      <div class="kpi"><span class="kl">Faturamento</span><b class="kv" id="k-fat">—</b><span class="ks">Total vendido no mês</span></div>
-      <div class="kpi"><span class="kl">Custo das vendas</span><b class="kv" id="k-custo">—</b><span class="ks">Custo da malha vendida (com frete e nota)</span></div>
-      <div class="kpi"><span class="kl">Lucro</span><b class="kv" id="k-lucro">—</b><span class="ks"><b id="k-margem">—</b> de margem sobre o faturamento</span></div>
-      <div class="kpi"><span class="kl">Disponível para novos investimentos</span><b class="kv" id="k-disp">—</b><span class="ks">Todas as vendas concluídas (à vista, a prazo e cheque) menos o custo</span></div>
-      <div class="kpi"><span class="kl">Desempenho do mês</span><b class="badge" id="k-desemp">—</b><span class="ks">Meta de margem: <b id="k-meta">—</b></span></div>
-    </div>
-    <h3>Faturamento, custo e lucro por mês</h3>
-    <div class="legend"><span><i style="background:var(--s1)"></i>Faturamento</span><span><i style="background:var(--s2)"></i>Custo das vendas</span><span><i style="background:var(--s3)"></i>Lucro</span></div>
-    <div class="chartwrap" id="grafico"></div>
-    <details><summary>Ver os números por mês</summary><div class="scroll"><table>
-      <thead><tr><th>Mês</th><th class="n">Faturamento</th><th class="n">Custo das vendas</th><th class="n">Lucro</th><th class="n">Margem</th></tr></thead>
-      <tbody id="tb-mensal"></tbody></table></div></details>
-    <details><summary>Como o cálculo é feito</summary>
-      <p>Faturamento: soma de kg × preço por kg das vendas do mês. Custo das vendas: kg vendidos × custo médio por kg do produto, onde o custo por kg é (preço × kg + frete + nota fiscal) ÷ kg comprados, somando todas as compras do mesmo produto.</p>
-      <p>Lucro: faturamento menos custo das vendas. Margem: lucro ÷ faturamento. Disponível para investir: todas as vendas concluídas do mês (à vista, a prazo e cheque) menos o custo das vendas.</p>
-      <p>Desempenho: compara a margem do mês com a meta. Mais de 5 pontos acima da meta é acima do normal, mais de 5 abaixo é abaixo do normal, entre os dois é normal.</p>
-    </details>
-  </section>
 </div>
 
 <div class="toast" id="toast" hidden></div>

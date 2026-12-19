@@ -74,7 +74,37 @@
     return { total: r2(ab.reduce((s, x) => s + x.saldo, 0)), clientes: ab.length };
   }
 
-  const api = { r2, custoPorKg, mensal, resumo, saldos, aberto };
+  // Visão geral: totais desde o início e série mês a mês com investido, faturado, gastos e lucro.
+  function geral(compras, vendas, investimentos) {
+    const men = mensal(compras, vendas);
+    const m = {};
+    const pega = mes => (m[mes] = m[mes] || { mes, investido: 0, faturado: 0, gastos: 0, lucro: 0 });
+    compras.forEach(c => { pega(String(c.data).slice(0, 7)).investido += Number(c.custo_total) || 0; });
+    investimentos.forEach(i => { pega(String(i.data).slice(0, 7)).investido += Number(i.valor) || 0; });
+    men.forEach(x => { const y = pega(x.mes); y.faturado = x.faturamento; y.gastos = x.custo; y.lucro = x.lucro; });
+    const meses = Object.values(m).sort((a, b) => (a.mes < b.mes ? -1 : 1)).map(x => ({ ...x, investido: r2(x.investido) }));
+    const fat = r2(men.reduce((s, x) => s + x.faturamento, 0));
+    const gastos = r2(men.reduce((s, x) => s + x.custo, 0));
+    const invCompras = r2(compras.reduce((s, x) => s + (Number(x.custo_total) || 0), 0));
+    const invOutros = r2(investimentos.reduce((s, x) => s + (Number(x.valor) || 0), 0));
+    const inv = r2(invCompras + invOutros);
+    const lucro = r2(fat - gastos);
+    return {
+      fat, gastos, lucro, inv, invCompras, invOutros, meses,
+      margem: fat > 0 ? r2(lucro / fat * 100) : 0,
+      cobertura: inv > 0 ? r2(fat / inv * 100) : 0,
+      roi: inv > 0 ? r2(lucro / inv * 100) : 0
+    };
+  }
+  // Saúde da loja pelo quanto do investido já voltou em vendas.
+  function saude(g) {
+    if (!(g.inv > 0)) return { nivel: '', titulo: 'Registre compras e investimentos para ver a saúde da loja.' };
+    if (g.cobertura >= 100) return { nivel: 'bom', titulo: '● Saudável: o faturado já passou do que foi investido' };
+    if (g.cobertura >= 60) return { nivel: 'medio', titulo: '● Em recuperação: as vendas já trouxeram boa parte do investido' };
+    return { nivel: 'ruim', titulo: '● Atenção: o faturado ainda está bem abaixo do investido' };
+  }
+
+  const api = { r2, custoPorKg, mensal, resumo, saldos, aberto, geral, saude };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.EVCalc = api;
 })(this);
