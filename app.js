@@ -127,7 +127,7 @@
     recuperando = false;
     mostrar('tela-app');
     $('quem').textContent = S.user.email || '';
-    ['c-data', 'v-data', 'p-data', 'i-data'].forEach(id => { if (!$(id).value) $(id).value = hoje(); });
+    atualizarDatas(true);
     await carregar();
   }
   async function inserir(tabela, row) {
@@ -148,6 +148,24 @@
   ['v-qtd', 'v-preco'].forEach(i => $(i).addEventListener('input', totVenda));
   totCompra(); totVenda();
 
+  // Datas sempre no dia de hoje: atualiza ao abrir, ao voltar para o app, a cada minuto e depois de cada lançamento.
+  // Uma data que a pessoa trocou de propósito não é sobrescrita.
+  const CAMPOS_DATA = ['c-data', 'v-data', 'p-data', 'i-data'];
+  let dataAuto = '';
+  function atualizarDatas(forcar) {
+    const h = hoje();
+    CAMPOS_DATA.forEach(id => {
+      const el = $(id);
+      if (id === 'i-data' && S.editInv) return;
+      if (forcar || !el.value || el.value === dataAuto) el.value = h;
+    });
+    dataAuto = h;
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) atualizarDatas(false); });
+  window.addEventListener('focus', () => atualizarDatas(false));
+  window.addEventListener('pageshow', () => atualizarDatas(false));
+  setInterval(() => atualizarDatas(false), 60000);
+
   $('f-compra').addEventListener('submit', async e => {
     e.preventDefault();
     const produto = $('c-produto').value.trim(), preco = num('c-preco'), qtd = num('c-qtd');
@@ -155,7 +173,7 @@
     const novo = await inserir('ev_compras', { data: $('c-data').value || hoje(), produto, descricao: $('c-desc').value.trim(), preco_kg: r2(preco), qtd_kg: r2(qtd), frete: r2(num('c-frete')), nota_fiscal: r2(num('c-nf')) });
     if (!novo) return;
     S.compras.push(novo);
-    ['c-produto', 'c-desc', 'c-preco', 'c-qtd'].forEach(i => { $(i).value = ''; }); $('c-frete').value = '0'; $('c-nf').value = '0'; totCompra();
+    ['c-produto', 'c-desc', 'c-preco', 'c-qtd'].forEach(i => { $(i).value = ''; }); $('c-frete').value = '0'; $('c-nf').value = '0'; $('c-data').value = hoje(); totCompra();
     render();
   });
 
@@ -170,7 +188,7 @@
       const p = await inserir('ev_pagamentos', { data, cliente, forma: 'À vista', valor: venda.total, obs: 'Pago na venda', venda_id: venda.id });
       if (p) S.pagamentos.push(p);
     }
-    ['v-cliente', 'v-qtd', 'v-preco'].forEach(i => { $(i).value = ''; }); totVenda();
+    ['v-cliente', 'v-qtd', 'v-preco'].forEach(i => { $(i).value = ''; }); $('v-data').value = hoje(); totVenda();
     render();
   });
 
@@ -190,7 +208,7 @@
     const p = await inserir('ev_pagamentos', { data: $('p-data').value || hoje(), cliente, forma: $('p-forma').value, valor: r2(valor), obs: $('p-obs').value.trim() });
     if (!p) return;
     S.pagamentos.push(p);
-    $('p-valor').value = ''; $('p-obs').value = '';
+    $('p-valor').value = ''; $('p-obs').value = ''; $('p-data').value = hoje();
     render();
   });
   $('h-cliente').addEventListener('change', () => { S.filtro = $('h-cliente').value; render(); });
@@ -230,7 +248,7 @@
       const novo = await inserir('ev_investimentos', row);
       if (!novo) return;
       S.investimentos.push(novo);
-      $('i-valor').value = ''; $('i-desc').value = ''; $('i-novo').value = '';
+      $('i-valor').value = ''; $('i-desc').value = ''; $('i-novo').value = ''; $('i-data').value = hoje();
     }
     render();
     $('i-tipo').value = tipo; updTipo();

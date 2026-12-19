@@ -181,7 +181,7 @@ details>summary{padding:4px 0}
     <h2>1. Compras de malha (cadastro de produto)</h2>
     <p class="hint">O valor do produto (preço por kg × kg) e o custo total (valor + frete + nota fiscal) são calculados automaticamente.</p>
     <form id="f-compra" class="form">
-      <label>Data<input type="date" id="c-data"></label>
+      <label>Data<input type="date" autocomplete="off" id="c-data"></label>
       <label>Produto<input type="text" id="c-produto" maxlength="60" placeholder="Ex.: Meia malha 30.1"></label>
       <label>Descrição<input type="text" id="c-desc" maxlength="120" placeholder="Cor, composição, largura..."></label>
       <label>Preço por kg (R$)<input type="number" min="0" step="0.01" inputmode="decimal" id="c-preco"></label>
@@ -206,7 +206,7 @@ details>summary{padding:4px 0}
     <h2>2. Vendas</h2>
     <p class="hint">Escolha o produto cadastrado nas compras, informe o cliente, a forma de pagamento, os kg e o preço por kg.</p>
     <form id="f-venda" class="form">
-      <label>Data<input type="date" id="v-data"></label>
+      <label>Data<input type="date" autocomplete="off" id="v-data"></label>
       <label>Produto<select id="v-produto"></select></label>
       <label>Cliente<input type="text" id="v-cliente" maxlength="60" placeholder="Nome do cliente" list="lista-clientes"></label>
       <label>Pagamento<select id="v-pag"><option>À vista</option><option>A prazo</option><option>Cheque</option></select></label>
@@ -230,7 +230,7 @@ details>summary{padding:4px 0}
     <h2>3. Pagamentos e saldo dos clientes</h2>
     <p class="hint">Registre cada pagamento recebido, inteiro ou em partes, na forma que vier (Pix, dinheiro, cheque...). O valor é abatido automaticamente do saldo devedor do cliente. Vendas à vista já entram como pagas.</p>
     <form id="f-pag" class="form">
-      <label>Data<input type="date" id="p-data"></label>
+      <label>Data<input type="date" autocomplete="off" id="p-data"></label>
       <label>Cliente<select id="p-cliente"></select></label>
       <label>Forma de pagamento<select id="p-forma"><option>Pix</option><option>Dinheiro</option><option>Cheque</option><option>Transferência</option><option>Cartão</option></select></label>
       <label>Valor pago (R$)<input type="number" min="0" step="0.01" inputmode="decimal" id="p-valor"></label>
@@ -262,7 +262,7 @@ details>summary{padding:4px 0}
     <h2>4. Investimentos na loja</h2>
     <p class="hint">As compras de malha já entram sozinhas no total investido. Aqui registre só os <b>outros investimentos</b> na loja (máquina, reforma, aluguel, capital de giro...), para nada ser contado duas vezes. Esses valores não mudam o lucro nem o resultado do mês.</p>
     <form id="f-inv" class="form">
-      <label>Data<input type="date" id="i-data"></label>
+      <label>Data<input type="date" autocomplete="off" id="i-data"></label>
       <label>Tipo<select id="i-tipo"></select></label>
       <label id="i-novo-box" hidden>Nome do novo tipo<input type="text" id="i-novo" maxlength="40" placeholder="Ex.: Máquina de costura"></label>
       <label>Valor (R$)<input type="number" min="0" step="0.01" inputmode="decimal" id="i-valor"></label>
