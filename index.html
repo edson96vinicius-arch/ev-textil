@@ -90,6 +90,7 @@ td.acoes .mini+.mini{margin-left:6px}
 .saude{margin:0;font-weight:600}
 .saude.bom{color:var(--ok)} .saude.medio{color:var(--warn)} .saude.ruim{color:var(--bad)}
 details>summary{padding:4px 0}
+tr.total-est td{font-weight:600;border-bottom:none;border-top:2px solid var(--line)}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -234,14 +235,11 @@ details>summary{padding:4px 0}
   <section class="card" id="estoque">
     <h2>3. Estoque de malha</h2>
     <p class="hint">O estoque é calculado sozinho: kg comprados − kg vendidos de cada produto. O valor usa o custo médio de compra por kg (com frete e nota).</p>
-    <div class="kpis kpis2">
-      <div class="kpi"><span class="kl">Em estoque</span><b class="kv" id="k-est-kg">—</b><span class="ks">Malha que ainda não foi vendida</span></div>
-      <div class="kpi"><span class="kl">Valor em estoque</span><b class="kv" id="k-est-valor">—</b><span class="ks">Quanto essa malha custou para a loja</span></div>
-    </div>
     <p class="hint" id="est-aviso" hidden style="color:var(--bad)"></p>
     <div class="scroll"><table>
-      <thead><tr><th>Produto</th><th class="n">Comprado (kg)</th><th class="n">Vendido (kg)</th><th class="n">Em estoque (kg)</th><th class="n">Custo médio/kg</th><th class="n">Valor em estoque</th><th>Situação</th></tr></thead>
+      <thead><tr><th>Produto</th><th class="n">Em estoque (kg)</th><th class="n">Valor em estoque</th><th>Situação</th><th class="n">Comprado (kg)</th><th class="n">Vendido (kg)</th><th class="n">Custo médio/kg</th></tr></thead>
       <tbody id="tb-estoque"></tbody>
+      <tfoot id="tf-estoque"><tr class="total-est"><td>Total</td><td class="n" id="k-est-kg">—</td><td class="n" id="k-est-valor">—</td><td colspan="4"></td></tr></tfoot>
     </table></div>
     <p class="vazio" id="vazio-estoque" hidden>O estoque aparece quando houver compras cadastradas.</p>
   </section>

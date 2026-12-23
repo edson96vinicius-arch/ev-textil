@@ -122,7 +122,7 @@
   // "Conferir" quando saiu mais do que entrou (ou vendeu um produto que nunca foi comprado).
   function estoque(compras, vendas) {
     const ck = custoPorKg(compras);
-    const m = {};
+    const m = Object.create(null);
     const pega = p => (m[p] = m[p] || { produto: p, comprado: 0, vendido: 0 });
     compras.forEach(c => { const p = nome(c.produto); if (p) pega(p).comprado += Number(c.qtd_kg) || 0; });
     vendas.forEach(v => { const p = nome(v.produto); if (p) pega(p).vendido += Number(v.qtd_kg) || 0; });

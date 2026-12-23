@@ -312,16 +312,18 @@
     const E = C.estoque(S.compras, S.vendas);
     const kgTxt = v => NUM.format(v) + ' kg';
     $('k-est-kg').textContent = kgTxt(E.kg); $('k-est-valor').textContent = brl(E.valor);
+    $('tf-estoque').hidden = !E.produtos.length;
     const tbe = $('tb-estoque'); tbe.replaceChildren();
-    $('vazio-estoque').hidden = S.compras.length > 0;
+    $('vazio-estoque').hidden = E.produtos.length > 0;
     E.produtos.forEach(r => linha(tbe, [
-      { t: r.produto }, { t: NUM.format(r.comprado_kg), n: 1 }, { t: NUM.format(r.vendido_kg), n: 1 },
-      { t: NUM.format(r.estoque_kg), n: 1, cls: r.estoque_kg < 0 ? 'n neg' : '' }, { t: brl(r.custo_kg), n: 1 }, { t: brl(r.valor_estoque), n: 1 },
-      { t: r.situacao, cls: r.situacao === 'Conferir' ? 'st-aberto' : (r.situacao === 'Esgotado' ? 'st-esgotado' : 'st-quitado') }
+      { t: r.produto }, { t: NUM.format(r.estoque_kg), n: 1, cls: r.estoque_kg < 0 ? 'n neg' : '' }, { t: brl(r.valor_estoque), n: 1 },
+      { t: r.situacao, cls: r.situacao === 'Conferir' ? 'st-aberto' : (r.situacao === 'Esgotado' ? 'st-esgotado' : 'st-quitado') },
+      { t: NUM.format(r.comprado_kg), n: 1 }, { t: NUM.format(r.vendido_kg), n: 1 }, { t: brl(r.custo_kg), n: 1 }
     ]));
     const av = $('est-aviso');
     av.hidden = !E.conferir;
-    av.textContent = E.conferir ? 'Conferir: ' + E.produtos.filter(x => x.situacao === 'Conferir').map(x => x.produto).join(', ') + ' saiu mais do que entrou. Veja se falta cadastrar alguma compra ou se alguma venda foi lançada com kg ou produto errado.' : '';
+    const confNomes = E.produtos.filter(x => x.situacao === 'Conferir').map(x => x.produto);
+    av.textContent = E.conferir ? 'Conferir: ' + confNomes.join(', ') + (confNomes.length > 1 ? ' saíram' : ' saiu') + ' mais do que entrou. Veja se falta cadastrar alguma compra ou se alguma venda foi lançada com kg ou produto errado.' : '';
 
     // Saldos
     const sal = C.saldos(S.vendas, S.pagamentos);
@@ -411,8 +413,12 @@
       else ct.append('As vendas já superaram o investido em ', fb(brl(-falta)), '. ');
       ct.append('Retorno sobre o investimento até agora: ', fb(Math.round(G.roi) + '%'), ' (lucro ÷ investido).');
     }
-    const ce = $('c-estoque'); ce.replaceChildren(); ce.hidden = !(E.compras > 0);
-    if (E.compras > 0) ce.append('Das compras de malha (', fb(brl(E.compras)), '), ', fb(brl(E.custoVendido)), ' já foram vendidos (custo da malha vendida) e ', fb(brl(E.valor)), ' ainda estão em estoque. Por isso o faturado pode ficar abaixo do investido: parte do dinheiro está parada em malha.');
+    // Só mostra a conta compras = vendido + estoque quando ela fecha (sem produto em "Conferir").
+    const ce = $('c-estoque'); ce.replaceChildren(); ce.hidden = !(E.compras > 0) || E.conferir > 0;
+    if (!ce.hidden) {
+      ce.append('Das compras de malha (', fb(brl(E.compras)), '), ', fb(brl(E.custoVendido)), ' já viraram vendas (custo da malha vendida) e ', fb(brl(E.valor)), ' ainda estão parados em estoque.');
+      if (G.fat < G.inv) ce.append(' Por isso o faturado ainda está abaixo do investido.');
+    }
     $('n-compras').textContent = String(S.compras.length); $('n-vendas').textContent = String(S.vendas.length); $('n-pag').textContent = String(S.pagamentos.length);
 
     // Resultado
