@@ -54,7 +54,7 @@ th{color:var(--muted);font-weight:500}
 .neg{color:var(--bad)}
 .badge{display:inline-block;align-self:flex-start;padding:4px 10px;border-radius:999px;border:1px solid var(--line);font-weight:600}
 .acima{color:var(--ok);border-color:var(--ok)} .abaixo{color:var(--bad);border-color:var(--bad)}
-.st-aberto{color:var(--bad);font-weight:600} .st-quitado{color:var(--ok);font-weight:600} .st-credito{color:var(--warn);font-weight:600}
+.st-aberto{color:var(--bad);font-weight:600} .st-quitado{color:var(--ok);font-weight:600} .st-credito{color:var(--warn);font-weight:600} .st-esgotado{color:var(--muted);font-weight:600}
 tr.click{cursor:pointer} tr.click:hover td,tr.sel td{background:var(--bg)}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
@@ -76,8 +76,11 @@ td.acoes{text-align:right;white-space:nowrap}
 td.acoes .mini+.mini{margin-left:6px}
 .resumo{margin:0;font-size:16px;line-height:1.5}
 .resumo b{font-variant-numeric:tabular-nums}
-.kpis4{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
-@media (max-width:520px){.kpis4{grid-template-columns:1fr 1fr;gap:8px}.kpis4 .kpi{padding:10px}.kpis4 .kv{font-size:19px}}
+.kpis4{grid-template-columns:repeat(6,1fr)} .kpis4 .kpi{grid-column:span 2} .kpis4 .kpi:nth-child(n+4){grid-column:span 3}
+
+.kpis2{grid-template-columns:1fr 1fr}
+@media (max-width:760px){.kpis4{grid-template-columns:1fr 1fr}.kpis4 .kpi,.kpis4 .kpi:nth-child(n+4){grid-column:auto}.kpis4 .kpi:last-child:nth-child(odd){grid-column:1/-1}}
+@media (max-width:520px){.kpis4{grid-template-columns:1fr 1fr;gap:8px}.kpis4 .kpi{padding:10px}.kpis4 .kv{font-size:19px}.kpis2{gap:8px}.kpis2 .kpi{padding:10px}.kpis2 .kv{font-size:19px}}
 .comp{border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:10px}
 .cbar{display:grid;grid-template-columns:70px 1fr auto;gap:10px;align-items:center;font-size:13px}
 .cl{color:var(--muted)}
@@ -124,7 +127,7 @@ details>summary{padding:4px 0}
   <header class="top">
     <div>
       <h1>EV Textil</h1>
-      <p class="sub">O resumo da loja fica logo abaixo. Depois vêm os cadastros de compras, vendas, pagamentos e investimentos.</p>
+      <p class="sub">O resumo da loja fica logo abaixo. Depois vêm os cadastros de compras e vendas, o estoque, os pagamentos e os investimentos.</p>
     </div>
     <div class="row" style="align-items:center"><span class="sub" id="quem"></span><button class="btn ghost" id="trocar-senha" type="button">Trocar senha</button><button class="btn ghost" id="sair" type="button">Sair</button></div>
   </header>
@@ -149,6 +152,7 @@ details>summary{padding:4px 0}
       <div class="kpi"><span class="kl">Investido</span><b class="kv" id="g-inv">—</b><span class="ks">Compras de malha + outros investimentos</span></div>
       <div class="kpi"><span class="kl">Lucro</span><b class="kv" id="g-lucro">—</b><span class="ks"><b id="g-margem">—</b> de margem · disponível para reinvestir</span></div>
       <div class="kpi"><span class="kl">A receber</span><b class="kv" id="g-receber">—</b><span class="ks">Vendas que os clientes ainda vão pagar</span></div>
+      <div class="kpi"><span class="kl">Em estoque</span><b class="kv" id="g-estoque">—</b><span class="ks"><b id="g-estoque-kg">—</b> de malha parada</span></div>
     </div>
     <h3>Investido x faturado ao longo do tempo</h3>
     <p class="hint">Valores somados desde o início. Quando a linha do faturado passa a do investido, as vendas já cobriram todo o investimento.</p>
@@ -173,6 +177,7 @@ details>summary{padding:4px 0}
     <details><summary>Como os números são calculados</summary>
       <p>Faturado: soma de todas as vendas (kg × preço por kg). Investido: custo total das compras de malha (com frete e nota) mais os outros investimentos.</p>
       <p>Gastos: custo da malha que foi vendida, pelo custo médio por kg de cada produto. Lucro: faturado menos esses gastos. Margem: lucro ÷ faturado.</p>
+      <p>Em estoque: kg comprados menos kg vendidos de cada produto, avaliados pelo custo médio por kg (com frete e nota). É o dinheiro das compras que ainda está parado em malha.</p>
       <p>Desempenho do mês: compara a margem do mês com a meta. Mais de 5 pontos acima da meta é acima do normal, mais de 5 abaixo é abaixo do normal, entre os dois é normal.</p>
     </details>
   </section>
@@ -226,8 +231,23 @@ details>summary{padding:4px 0}
     </details>
   </section>
 
+  <section class="card" id="estoque">
+    <h2>3. Estoque de malha</h2>
+    <p class="hint">O estoque é calculado sozinho: kg comprados − kg vendidos de cada produto. O valor usa o custo médio de compra por kg (com frete e nota).</p>
+    <div class="kpis kpis2">
+      <div class="kpi"><span class="kl">Em estoque</span><b class="kv" id="k-est-kg">—</b><span class="ks">Malha que ainda não foi vendida</span></div>
+      <div class="kpi"><span class="kl">Valor em estoque</span><b class="kv" id="k-est-valor">—</b><span class="ks">Quanto essa malha custou para a loja</span></div>
+    </div>
+    <p class="hint" id="est-aviso" hidden style="color:var(--bad)"></p>
+    <div class="scroll"><table>
+      <thead><tr><th>Produto</th><th class="n">Comprado (kg)</th><th class="n">Vendido (kg)</th><th class="n">Em estoque (kg)</th><th class="n">Custo médio/kg</th><th class="n">Valor em estoque</th><th>Situação</th></tr></thead>
+      <tbody id="tb-estoque"></tbody>
+    </table></div>
+    <p class="vazio" id="vazio-estoque" hidden>O estoque aparece quando houver compras cadastradas.</p>
+  </section>
+
   <section class="card" id="pagamentos">
-    <h2>3. Pagamentos e saldo dos clientes</h2>
+    <h2>4. Pagamentos e saldo dos clientes</h2>
     <p class="hint">Registre cada pagamento recebido, inteiro ou em partes, na forma que vier (Pix, dinheiro, cheque...). O valor é abatido automaticamente do saldo devedor do cliente. Vendas à vista já entram como pagas.</p>
     <form id="f-pag" class="form">
       <label>Data<input type="date" autocomplete="off" id="p-data"></label>
@@ -259,7 +279,7 @@ details>summary{padding:4px 0}
   </section>
 
   <section class="card" id="investimentos">
-    <h2>4. Investimentos na loja</h2>
+    <h2>5. Investimentos na loja</h2>
     <p class="hint">As compras de malha já entram sozinhas no total investido. Aqui registre só os <b>outros investimentos</b> na loja (máquina, reforma, aluguel, capital de giro...), para nada ser contado duas vezes. Esses valores não mudam o lucro nem o resultado do mês.</p>
     <form id="f-inv" class="form">
       <label>Data<input type="date" autocomplete="off" id="i-data"></label>
@@ -287,6 +307,7 @@ details>summary{padding:4px 0}
       <div class="cbar"><span class="cl">Faturado</span><div class="ctrack"><i id="c-bar-fat" style="background:var(--s2)"></i></div><b class="cv" id="c-fat">—</b></div>
       <p class="saude" id="c-saude">—</p>
       <p class="hint" id="c-texto">—</p>
+      <p class="hint" id="c-estoque" hidden></p>
       <p class="hint">Como ler: quando o faturado passa do investido, as vendas já trouxeram de volta todo o dinheiro colocado na loja. O retorno sobre o investimento mostra quanto de lucro cada R$ 100 investidos já geraram.</p>
     </div>
   </section>

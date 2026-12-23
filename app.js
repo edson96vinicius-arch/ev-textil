@@ -308,6 +308,21 @@
       { t: dataBR(r.data) }, { t: r.cliente }, { t: r.produto }, { t: r.pagamento }, { t: NUM.format(r.qtd_kg), n: 1 }, { t: brl(r.preco_kg), n: 1 }, { t: brl(r.total), n: 1 }
     ], async () => { if (await apagar('ev_vendas', r.id)) { S.vendas = S.vendas.filter(x => x.id !== r.id); S.pagamentos = S.pagamentos.filter(p => p.venda_id !== r.id); render(); } }));
 
+    // Estoque
+    const E = C.estoque(S.compras, S.vendas);
+    const kgTxt = v => NUM.format(v) + ' kg';
+    $('k-est-kg').textContent = kgTxt(E.kg); $('k-est-valor').textContent = brl(E.valor);
+    const tbe = $('tb-estoque'); tbe.replaceChildren();
+    $('vazio-estoque').hidden = S.compras.length > 0;
+    E.produtos.forEach(r => linha(tbe, [
+      { t: r.produto }, { t: NUM.format(r.comprado_kg), n: 1 }, { t: NUM.format(r.vendido_kg), n: 1 },
+      { t: NUM.format(r.estoque_kg), n: 1, cls: r.estoque_kg < 0 ? 'n neg' : '' }, { t: brl(r.custo_kg), n: 1 }, { t: brl(r.valor_estoque), n: 1 },
+      { t: r.situacao, cls: r.situacao === 'Conferir' ? 'st-aberto' : (r.situacao === 'Esgotado' ? 'st-esgotado' : 'st-quitado') }
+    ]));
+    const av = $('est-aviso');
+    av.hidden = !E.conferir;
+    av.textContent = E.conferir ? 'Conferir: ' + E.produtos.filter(x => x.situacao === 'Conferir').map(x => x.produto).join(', ') + ' saiu mais do que entrou. Veja se falta cadastrar alguma compra ou se alguma venda foi lançada com kg ou produto errado.' : '';
+
     // Saldos
     const sal = C.saldos(S.vendas, S.pagamentos);
     const clientes = sal.map(x => x.cliente).sort((a, b) => a.localeCompare(b));
@@ -377,6 +392,7 @@
     putG('g-fat', brl(G.fat)); putG('g-inv', brl(G.inv));
     putG('g-lucro', brl(G.lucro), G.lucro < 0); putG('g-margem', NUM.format(G.margem) + '%', G.margem < 0);
     putG('g-receber', brl(ab.total));
+    putG('g-estoque', brl(E.valor)); putG('g-estoque-kg', kgTxt(E.kg));
     const frase = $('v-frase'); frase.replaceChildren();
     const fb = t => { const b = document.createElement('b'); b.textContent = t; return b; };
     if (G.inv > 0 || G.fat > 0) {
@@ -395,6 +411,8 @@
       else ct.append('As vendas já superaram o investido em ', fb(brl(-falta)), '. ');
       ct.append('Retorno sobre o investimento até agora: ', fb(Math.round(G.roi) + '%'), ' (lucro ÷ investido).');
     }
+    const ce = $('c-estoque'); ce.replaceChildren(); ce.hidden = !(E.compras > 0);
+    if (E.compras > 0) ce.append('Das compras de malha (', fb(brl(E.compras)), '), ', fb(brl(E.custoVendido)), ' já foram vendidos (custo da malha vendida) e ', fb(brl(E.valor)), ' ainda estão em estoque. Por isso o faturado pode ficar abaixo do investido: parte do dinheiro está parada em malha.');
     $('n-compras').textContent = String(S.compras.length); $('n-vendas').textContent = String(S.vendas.length); $('n-pag').textContent = String(S.pagamentos.length);
 
     // Resultado

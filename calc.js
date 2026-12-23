@@ -118,7 +118,35 @@
     });
   }
 
-  const api = { r2, custoPorKg, mensal, resumo, saldos, aberto, geral, saude, acumulado };
+  // Estoque de cada produto: kg comprados menos kg vendidos, avaliado pelo custo médio de compra.
+  // "Conferir" quando saiu mais do que entrou (ou vendeu um produto que nunca foi comprado).
+  function estoque(compras, vendas) {
+    const ck = custoPorKg(compras);
+    const m = {};
+    const pega = p => (m[p] = m[p] || { produto: p, comprado: 0, vendido: 0 });
+    compras.forEach(c => { const p = nome(c.produto); if (p) pega(p).comprado += Number(c.qtd_kg) || 0; });
+    vendas.forEach(v => { const p = nome(v.produto); if (p) pega(p).vendido += Number(v.qtd_kg) || 0; });
+    const zera = v => (Math.abs(v) < 0.005 ? 0 : v);
+    const ordem = { 'Em estoque': 0, 'Esgotado': 1, 'Conferir': 2 };
+    const produtos = Object.values(m).map(x => {
+      const kg = zera(r2(x.comprado - x.vendido));
+      const custo = ck[x.produto] || 0;
+      return {
+        produto: x.produto, comprado_kg: r2(x.comprado), vendido_kg: r2(x.vendido), estoque_kg: kg,
+        custo_kg: r2(custo), valor_estoque: kg > 0 ? r2(kg * custo) : 0,
+        situacao: kg > 0 ? 'Em estoque' : (kg < 0 ? 'Conferir' : 'Esgotado')
+      };
+    }).sort((a, b) => ordem[a.situacao] - ordem[b.situacao] || (a.situacao === 'Em estoque' ? b.estoque_kg - a.estoque_kg : 0) || a.produto.localeCompare(b.produto));
+    const totCompras = r2(compras.reduce((s, x) => s + (Number(x.custo_total) || 0), 0));
+    const kg = r2(produtos.reduce((s, x) => s + (x.estoque_kg > 0 ? x.estoque_kg : 0), 0));
+    const valor = r2(produtos.reduce((s, x) => s + x.valor_estoque, 0));
+    return {
+      produtos, kg, valor, compras: totCompras, custoVendido: r2(totCompras - valor),
+      conferir: produtos.filter(x => x.situacao === 'Conferir').length
+    };
+  }
+
+  const api = { r2, custoPorKg, mensal, resumo, saldos, aberto, geral, saude, acumulado, estoque };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.EVCalc = api;
 })(this);
