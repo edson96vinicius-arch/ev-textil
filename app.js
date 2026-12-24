@@ -180,8 +180,11 @@
   $('f-venda').addEventListener('submit', async e => {
     e.preventDefault();
     const produto = $('v-produto').value, cliente = $('v-cliente').value.trim(), preco = num('v-preco'), qtd = num('v-qtd'), pag = $('v-pag').value, data = $('v-data').value || hoje();
+    $('e-venda').textContent = 'Escolha o produto e preencha cliente, quantidade e preço por kg (maiores que zero).';
     const ok = !!produto && !!cliente && preco > 0 && qtd > 0; $('e-venda').hidden = ok; if (!ok) return;
-    const venda = await inserir('ev_vendas', { data, produto, cliente, pagamento: pag, qtd_kg: r2(qtd), preco_kg: r2(preco) });
+    const prazo = prazoDias();
+    if (pag !== 'À vista' && !prazo) { $('e-venda').textContent = 'Escolha o prazo ou informe quantos dias (1 a 365).'; $('e-venda').hidden = false; return; }
+    const venda = await inserir('ev_vendas', { data, produto, cliente, pagamento: pag, prazo_dias: pag === 'À vista' ? null : prazo, qtd_kg: r2(qtd), preco_kg: r2(preco) });
     if (!venda) return;
     S.vendas.push(venda);
     if (pag === 'À vista') {
@@ -192,10 +195,28 @@
     render();
   });
 
+  // Prazo da venda: aparece quando o pagamento é A prazo ou Cheque; o vencimento é calculado sozinho.
+  function prazoDias() {
+    if ($('v-prazo').value !== 'outro') return Number($('v-prazo').value);
+    const d = Math.round(num('v-prazo-dias'));
+    return d >= 1 && d <= 365 ? d : 0;
+  }
+  function updPrazo() {
+    const temPrazo = $('v-pag').value !== 'À vista';
+    $('v-prazo-box').hidden = !temPrazo;
+    $('v-prazo-outro-box').hidden = !temPrazo || $('v-prazo').value !== 'outro';
+    $('v-venc-box').hidden = !temPrazo;
+    const dias = prazoDias();
+    $('v-venc').value = temPrazo && dias ? dataBR(C.vencimento({ data: $('v-data').value || hoje(), prazo_dias: dias })) : '';
+  }
+  ['v-pag', 'v-prazo', 'v-data'].forEach(i => $(i).addEventListener('change', updPrazo));
+  $('v-prazo-dias').addEventListener('input', updPrazo);
+  updPrazo();
+
   function updPag() {
     const c = $('p-cliente').value;
     if (!c) { $('p-saldo').value = ''; $('p-apos').value = ''; return; }
-    const x = C.saldos(S.vendas, S.pagamentos).find(y => y.cliente === c);
+    const x = C.saldos(S.vendas, S.pagamentos, hoje()).find(y => y.cliente === c);
     const s = x ? x.saldo : 0;
     $('p-saldo').value = brl(s); $('p-apos').value = brl(r2(s - num('p-valor')));
   }
@@ -292,6 +313,7 @@
   }
 
   function render() {
+    updPrazo();
     // Compras
     const tbc = $('tb-compras'); tbc.replaceChildren();
     $('vazio-compras').hidden = S.compras.length > 0;
@@ -305,7 +327,7 @@
     const tbv = $('tb-vendas'); tbv.replaceChildren();
     $('vazio-vendas').hidden = S.vendas.length > 0;
     [...S.vendas].sort(ord).forEach(r => linha(tbv, [
-      { t: dataBR(r.data) }, { t: r.cliente }, { t: r.produto }, { t: r.pagamento }, { t: NUM.format(r.qtd_kg), n: 1 }, { t: brl(r.preco_kg), n: 1 }, { t: brl(r.total), n: 1 }
+      { t: dataBR(r.data) }, { t: r.cliente }, { t: r.produto }, { t: r.pagamento + (r.prazo_dias ? ' · ' + r.prazo_dias + ' dias' : '') }, { t: r.prazo_dias ? dataBR(C.vencimento(r)) : '—' }, { t: NUM.format(r.qtd_kg), n: 1 }, { t: brl(r.preco_kg), n: 1 }, { t: brl(r.total), n: 1 }
     ], async () => { if (await apagar('ev_vendas', r.id)) { S.vendas = S.vendas.filter(x => x.id !== r.id); S.pagamentos = S.pagamentos.filter(p => p.venda_id !== r.id); render(); } }));
 
     // Estoque
@@ -326,7 +348,7 @@
     av.textContent = E.conferir ? 'Conferir: ' + confNomes.join(', ') + (confNomes.length > 1 ? ' saíram' : ' saiu') + ' mais do que entrou. Veja se falta cadastrar alguma compra ou se alguma venda foi lançada com kg ou produto errado.' : '';
 
     // Saldos
-    const sal = C.saldos(S.vendas, S.pagamentos);
+    const sal = C.saldos(S.vendas, S.pagamentos, hoje());
     const clientes = sal.map(x => x.cliente).sort((a, b) => a.localeCompare(b));
     const dl = $('lista-clientes'); dl.replaceChildren(...clientes.map(c => new Option(c)));
     preencherSelect($('p-cliente'), clientes, 'Registre uma venda primeiro');
@@ -341,6 +363,7 @@
     sal.forEach(r => linha(tbs, [
       { t: r.cliente }, { t: brl(r.comprado), n: 1 }, { t: brl(r.pago), n: 1 }, { t: brl(r.saldo), n: 1 },
       { t: r.situacao, cls: r.situacao === 'Em aberto' ? 'st-aberto' : (r.situacao === 'Crédito' ? 'st-credito' : 'st-quitado') },
+      { t: r.proximo_vencimento ? dataBR(r.proximo_vencimento) + (r.vencido ? ' · vencido' : '') : '—', cls: r.vencido ? 'st-aberto' : '' },
       { t: r.ultimo_pagamento ? dataBR(r.ultimo_pagamento) : '—' }
     ], undefined, tr => {
       tr.className = 'click' + (S.filtro === r.cliente ? ' sel' : '');

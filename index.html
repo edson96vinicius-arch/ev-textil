@@ -164,7 +164,7 @@ tr.total-est td{font-weight:600;border-bottom:none;border-top:2px solid var(--li
       <div class="kpi"><span class="kl">Faturado</span><b class="kv" id="g-fat">—</b><span class="ks">Total vendido desde o início</span></div>
       <div class="kpi"><span class="kl">Lucro</span><b class="kv" id="g-lucro">—</b><span class="ks"><b id="g-margem">—</b> de margem · disponível para reinvestir</span></div>
       <div class="kpi"><span class="kl">Vendido</span><b class="kv" id="g-vendido">—</b><span class="ks">Malha vendida em <b id="g-nvendas">—</b> vendas</span></div>
-      <div class="kpi"><span class="kl">Em estoque</span><b class="kv" id="g-estoque">—</b><span class="ks"><b id="g-estoque-kg">—</b> de malha parada</span></div>
+      <div class="kpi"><span class="kl">Em estoque</span><b class="kv" id="g-estoque-kg">—</b><span class="ks">Valor: <b id="g-estoque">—</b> (malha parada)</span></div>
       <div class="kpi"><span class="kl">Investido</span><b class="kv" id="g-inv">—</b><span class="ks">Compras de malha + outros investimentos</span></div>
       <div class="kpi"><span class="kl">A receber</span><b class="kv" id="g-receber">—</b><span class="ks">Vendas que os clientes ainda vão pagar</span></div>
     </div>
@@ -253,6 +253,9 @@ tr.total-est td{font-weight:600;border-bottom:none;border-top:2px solid var(--li
       <label>Produto<select id="v-produto"></select></label>
       <label>Cliente<input type="text" id="v-cliente" maxlength="60" placeholder="Nome do cliente" list="lista-clientes"></label>
       <label>Pagamento<select id="v-pag"><option>À vista</option><option>A prazo</option><option>Cheque</option></select></label>
+      <label id="v-prazo-box" hidden>Prazo<select id="v-prazo"><option value="15">15 dias</option><option value="20">20 dias</option><option value="30" selected>30 dias</option><option value="40">40 dias</option><option value="outro">Outro prazo...</option></select></label>
+      <label id="v-prazo-outro-box" hidden>Quantos dias?<input type="number" min="1" max="365" step="1" inputmode="numeric" id="v-prazo-dias" placeholder="Ex.: 45"></label>
+      <label id="v-venc-box" hidden>Vencimento<input type="text" id="v-venc" readonly tabindex="-1"></label>
       <label>Quantidade (kg)<input type="number" min="0" step="0.01" inputmode="decimal" id="v-qtd"></label>
       <label>Preço por kg (R$)<input type="number" min="0" step="0.01" inputmode="decimal" id="v-preco"></label>
       <label>Total da venda<input type="text" id="v-total" readonly tabindex="-1"></label>
@@ -262,7 +265,7 @@ tr.total-est td{font-weight:600;border-bottom:none;border-top:2px solid var(--li
     <datalist id="lista-clientes"></datalist>
     <details><summary>Ver vendas registradas (<span id="n-vendas">0</span>)</summary>
     <div class="scroll"><table>
-      <thead><tr><th>Data</th><th>Cliente</th><th>Produto</th><th>Pagamento</th><th class="n">Kg</th><th class="n">Preço/kg</th><th class="n">Total</th><th></th></tr></thead>
+      <thead><tr><th>Data</th><th>Cliente</th><th>Produto</th><th>Pagamento</th><th>Vencimento</th><th class="n">Kg</th><th class="n">Preço/kg</th><th class="n">Total</th><th></th></tr></thead>
       <tbody id="tb-vendas"></tbody>
     </table></div>
     <p class="vazio" id="vazio-vendas" hidden>Nenhuma venda registrada ainda.</p>
@@ -313,7 +316,7 @@ tr.total-est td{font-weight:600;border-bottom:none;border-top:2px solid var(--li
     <h3>Saldo de cada cliente</h3>
     <p class="hint">Toque em um cliente para ver só os pagamentos dele no histórico.</p>
     <div class="scroll"><table>
-      <thead><tr><th>Cliente</th><th class="n">Total comprado</th><th class="n">Total pago</th><th class="n">Saldo devedor</th><th>Situação</th><th>Último pagamento</th></tr></thead>
+      <thead><tr><th>Cliente</th><th class="n">Total comprado</th><th class="n">Total pago</th><th class="n">Saldo devedor</th><th>Situação</th><th>Próximo vencimento</th><th>Último pagamento</th></tr></thead>
       <tbody id="tb-saldos"></tbody>
     </table></div>
     <p class="vazio" id="vazio-saldos" hidden>Os saldos aparecem quando houver vendas registradas.</p>

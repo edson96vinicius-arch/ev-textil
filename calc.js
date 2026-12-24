@@ -50,10 +50,19 @@
   }
 
   // Saldo devedor de cada cliente: vendas menos pagamentos.
-  function saldos(vendas, pagamentos) {
-    const m = {};
-    const pega = c => (m[c] = m[c] || { cliente: c, comprado: 0, pago: 0, ultimo: '' });
-    vendas.forEach(v => { const c = nome(v.cliente); if (c) pega(c).comprado += Number(v.total) || 0; });
+  // Data de vencimento de uma venda a prazo: data da venda + prazo em dias ('' se não tem prazo).
+  function vencimento(v) {
+    const dias = Number(v.prazo_dias);
+    if (!(dias > 0) || !v.data) return '';
+    const p = String(v.data).split('-').map(Number);
+    const d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + dias));
+    return d.toISOString().slice(0, 10);
+  }
+
+  function saldos(vendas, pagamentos, hoje) {
+    const m = Object.create(null);
+    const pega = c => (m[c] = m[c] || { cliente: c, comprado: 0, pago: 0, ultimo: '', vendas: [] });
+    vendas.forEach(v => { const c = nome(v.cliente); if (c) { const x = pega(c); x.comprado += Number(v.total) || 0; x.vendas.push(v); } });
     pagamentos.forEach(p => {
       const c = nome(p.cliente); if (!c) return;
       const x = pega(c); x.pago += Number(p.valor) || 0;
@@ -61,10 +70,22 @@
     });
     return Object.values(m).map(x => {
       const s = r2(x.comprado - x.pago);
+      // Os pagamentos quitam as vendas mais antigas primeiro; a primeira venda que ainda falta pagar dá o próximo vencimento.
+      let resta = x.pago, prox = '';
+      if (s > 0.004) {
+        for (const v of [...x.vendas].sort((a, b) => String(a.data).localeCompare(String(b.data)))) {
+          const t = Number(v.total) || 0;
+          if (resta + 0.004 >= t) { resta -= t; continue; }
+          resta = 0; // daqui em diante as vendas estão em aberto
+          const vc = vencimento(v); if (vc) { prox = vc; break; }
+        }
+      }
       return {
         cliente: x.cliente, comprado: r2(x.comprado), pago: r2(x.pago), saldo: s,
         situacao: s > 0.004 ? 'Em aberto' : (s < -0.004 ? 'Crédito' : 'Quitado'),
-        ultimo_pagamento: x.ultimo
+        ultimo_pagamento: x.ultimo,
+        proximo_vencimento: prox,
+        vencido: !!(prox && hoje && prox < hoje)
       };
     }).sort((a, b) => b.saldo - a.saldo || a.cliente.localeCompare(b.cliente));
   }
@@ -146,7 +167,7 @@
     };
   }
 
-  const api = { r2, custoPorKg, mensal, resumo, saldos, aberto, geral, saude, acumulado, estoque };
+  const api = { r2, custoPorKg, mensal, resumo, saldos, vencimento, aberto, geral, saude, acumulado, estoque };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.EVCalc = api;
 })(this);
