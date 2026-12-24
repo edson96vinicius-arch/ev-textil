@@ -183,12 +183,12 @@
     $('e-venda').textContent = 'Escolha o produto e preencha cliente, quantidade e preço por kg (maiores que zero).';
     const ok = !!produto && !!cliente && preco > 0 && qtd > 0; $('e-venda').hidden = ok; if (!ok) return;
     const prazo = prazoDias();
-    if (pag !== 'À vista' && !prazo) { $('e-venda').textContent = 'Escolha o prazo ou informe quantos dias (1 a 365).'; $('e-venda').hidden = false; return; }
-    const venda = await inserir('ev_vendas', { data, produto, cliente, pagamento: pag, prazo_dias: pag === 'À vista' ? null : prazo, qtd_kg: r2(qtd), preco_kg: r2(preco) });
+    if (temPrazoPag(pag) && !prazo) { $('e-venda').textContent = 'Escolha o prazo ou informe quantos dias (1 a 365).'; $('e-venda').hidden = false; return; }
+    const venda = await inserir('ev_vendas', { data, produto, cliente, pagamento: pag, prazo_dias: temPrazoPag(pag) ? prazo : null, qtd_kg: r2(qtd), preco_kg: r2(preco) });
     if (!venda) return;
     S.vendas.push(venda);
-    if (pag === 'À vista') {
-      const p = await inserir('ev_pagamentos', { data, cliente, forma: 'À vista', valor: venda.total, obs: 'Pago na venda', venda_id: venda.id });
+    if (pagoNaHora(pag)) {
+      const p = await inserir('ev_pagamentos', { data, cliente, forma: pag, valor: venda.total, obs: 'Pago na venda', venda_id: venda.id });
       if (p) S.pagamentos.push(p);
     }
     ['v-cliente', 'v-qtd', 'v-preco'].forEach(i => { $(i).value = ''; }); $('v-data').value = hoje(); totVenda();
@@ -196,13 +196,16 @@
   });
 
   // Prazo da venda: aparece quando o pagamento é A prazo ou Cheque; o vencimento é calculado sozinho.
+  // Dinheiro e Pix já entram como pagos; Cheque e A prazo têm prazo e vencimento. ("À vista" é das vendas antigas.)
+  function pagoNaHora(pag) { return pag === 'Dinheiro' || pag === 'Pix' || pag === 'À vista'; }
+  function temPrazoPag(pag) { return pag === 'Cheque' || pag === 'A prazo'; }
   function prazoDias() {
     if ($('v-prazo').value !== 'outro') return Number($('v-prazo').value);
     const d = Math.round(num('v-prazo-dias'));
     return d >= 1 && d <= 365 ? d : 0;
   }
   function updPrazo() {
-    const temPrazo = $('v-pag').value !== 'À vista';
+    const temPrazo = temPrazoPag($('v-pag').value);
     $('v-prazo-box').hidden = !temPrazo;
     $('v-prazo-outro-box').hidden = !temPrazo || $('v-prazo').value !== 'outro';
     $('v-venc-box').hidden = !temPrazo;
@@ -414,11 +417,8 @@
     // Visão geral e comparativo
     const G = C.geral(S.compras, S.vendas, S.investimentos);
     const putG = (id, txt, neg) => { const el = $(id); el.textContent = txt; el.classList.toggle('neg', !!neg); };
-    putG('g-fat', brl(G.fat)); putG('g-inv', brl(G.inv));
-    putG('g-vendido', NUM.format(r2(S.vendas.reduce((t, v) => t + (Number(v.qtd_kg) || 0), 0))) + ' kg'); putG('g-nvendas', String(S.vendas.length));
+    putG('g-fat', brl(G.fat));
     putG('g-lucro', brl(G.lucro), G.lucro < 0); putG('g-margem', NUM.format(G.margem) + '%', G.margem < 0);
-    putG('g-receber', brl(ab.total));
-    putG('g-estoque', brl(E.valor)); putG('g-estoque-kg', kgTxt(E.kg));
     const frase = $('v-frase'); frase.replaceChildren();
     const fb = t => { const b = document.createElement('b'); b.textContent = t; return b; };
     if (G.inv > 0 || G.fat > 0) {
@@ -533,6 +533,38 @@
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.user) grafico(C.acumulado(S.compras, S.vendas, S.investimentos)); }, 150); });
 
   // Início: o onAuthStateChange mostra a tela certa; se não houver sessão, mostra o login.
+  // ---------- Menu lateral (☰) ----------
+  // Abre no botão ☰ ou arrastando da borda esquerda; fecha no ✕, tocando fora, com Esc ou arrastando para a esquerda.
+  function abrirMenu() {
+    $('menu').classList.add('aberto'); $('menu').setAttribute('aria-hidden', 'false');
+    $('menu-fundo').hidden = false; $('menu-abrir').setAttribute('aria-expanded', 'true');
+    setTimeout(() => $('menu-fechar').focus(), 50);
+  }
+  function fecharMenu() {
+    if (!$('menu').classList.contains('aberto')) return;
+    $('menu').classList.remove('aberto'); $('menu').setAttribute('aria-hidden', 'true');
+    $('menu-fundo').hidden = true; $('menu-abrir').setAttribute('aria-expanded', 'false');
+    $('menu-abrir').focus();
+  }
+  $('menu-abrir').addEventListener('click', abrirMenu);
+  $('menu-fechar').addEventListener('click', fecharMenu);
+  $('menu-fundo').addEventListener('click', fecharMenu);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharMenu(); });
+  $('trocar-senha').addEventListener('click', fecharMenu);
+  $('sair').addEventListener('click', fecharMenu);
+  let toqueX = null, toqueY = null, toqueBorda = false;
+  document.addEventListener('touchstart', e => {
+    const t = e.touches[0]; toqueX = t.clientX; toqueY = t.clientY;
+    toqueBorda = !$('tela-app').hidden && !$('menu').classList.contains('aberto') && t.clientX < 24;
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (toqueX === null) return;
+    const t = e.changedTouches[0], dx = t.clientX - toqueX, dy = Math.abs(t.clientY - toqueY);
+    if ($('menu').classList.contains('aberto') && dx < -60 && dy < 60) fecharMenu();
+    else if (toqueBorda && dx > 60 && dy < 60) abrirMenu();
+    toqueX = null;
+  }, { passive: true });
+
   // ---------- Abas ----------
   // Três abas: Visão geral, Balanço e Pagamentos. A aba aberta fica no endereço (#balanco) e é lembrada neste aparelho.
   const ABAS = ['visao-geral', 'balanco', 'pagamentos'];
