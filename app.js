@@ -392,6 +392,7 @@
     const G = C.geral(S.compras, S.vendas, S.investimentos);
     const putG = (id, txt, neg) => { const el = $(id); el.textContent = txt; el.classList.toggle('neg', !!neg); };
     putG('g-fat', brl(G.fat)); putG('g-inv', brl(G.inv));
+    putG('g-vendido', NUM.format(r2(S.vendas.reduce((t, v) => t + (Number(v.qtd_kg) || 0), 0))) + ' kg'); putG('g-nvendas', String(S.vendas.length));
     putG('g-lucro', brl(G.lucro), G.lucro < 0); putG('g-margem', NUM.format(G.margem) + '%', G.margem < 0);
     putG('g-receber', brl(ab.total));
     putG('g-estoque', brl(E.valor)); putG('g-estoque-kg', kgTxt(E.kg));
@@ -509,5 +510,34 @@
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S.user) grafico(C.acumulado(S.compras, S.vendas, S.investimentos)); }, 150); });
 
   // Início: o onAuthStateChange mostra a tela certa; se não houver sessão, mostra o login.
+  // ---------- Abas ----------
+  // Três abas: Visão geral, Balanço e Pagamentos. A aba aberta fica no endereço (#balanco) e é lembrada neste aparelho.
+  const ABAS = ['visao-geral', 'balanco', 'pagamentos'];
+  function abrirAba(nome, rolar) {
+    if (!ABAS.includes(nome)) nome = 'visao-geral';
+    ABAS.forEach(a => {
+      $('aba-' + a).hidden = a !== nome;
+      const b = $('tab-' + a); b.setAttribute('aria-selected', String(a === nome)); b.tabIndex = a === nome ? 0 : -1;
+    });
+    try { localStorage.setItem('ev-aba', nome); } catch (e) { /* sem armazenamento: tudo bem */ }
+    if (location.hash !== '#' + nome) history.replaceState(null, '', '#' + nome);
+    // o gráfico mede a largura da tela: redesenha quando a visão geral aparece
+    if (nome === 'visao-geral' && S.user) grafico(C.acumulado(S.compras, S.vendas, S.investimentos));
+    if (rolar) window.scrollTo({ top: 0 });
+  }
+  document.querySelectorAll('.aba-btn').forEach(b => b.addEventListener('click', () => abrirAba(b.dataset.aba, true)));
+  document.querySelector('.abas').addEventListener('keydown', e => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const i = ABAS.indexOf(document.activeElement.dataset.aba); if (i < 0) return;
+    const n = ABAS[(i + (e.key === 'ArrowRight' ? 1 : ABAS.length - 1)) % ABAS.length];
+    abrirAba(n, false); $('tab-' + n).focus();
+  });
+  window.addEventListener('hashchange', () => abrirAba(location.hash.slice(1), false));
+  (function () {
+    let inicial = location.hash.slice(1);
+    if (!ABAS.includes(inicial)) { try { inicial = localStorage.getItem('ev-aba') || ''; } catch (e) { inicial = ''; } }
+    abrirAba(inicial, false);
+  })();
+
   sb.auth.getSession().then(({ data }) => { if (!data.session && !recuperando) { mostrar('tela-login'); atualizarModo(); } });
 })();

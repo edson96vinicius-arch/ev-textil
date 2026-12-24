@@ -76,11 +76,11 @@ td.acoes{text-align:right;white-space:nowrap}
 td.acoes .mini+.mini{margin-left:6px}
 .resumo{margin:0;font-size:16px;line-height:1.5}
 .resumo b{font-variant-numeric:tabular-nums}
-.kpis4{grid-template-columns:repeat(6,1fr)} .kpis4 .kpi{grid-column:span 2} .kpis4 .kpi:nth-child(n+4){grid-column:span 3}
+.kpis6{grid-template-columns:repeat(3,1fr)}
 
 .kpis2{grid-template-columns:1fr 1fr}
-@media (max-width:760px){.kpis4{grid-template-columns:1fr 1fr}.kpis4 .kpi,.kpis4 .kpi:nth-child(n+4){grid-column:auto}.kpis4 .kpi:last-child:nth-child(odd){grid-column:1/-1}}
-@media (max-width:520px){.kpis4{grid-template-columns:1fr 1fr;gap:8px}.kpis4 .kpi{padding:10px}.kpis4 .kv{font-size:19px}.kpis2{gap:8px}.kpis2 .kpi{padding:10px}.kpis2 .kv{font-size:19px}}
+@media (max-width:760px){.kpis6{grid-template-columns:1fr 1fr}}
+@media (max-width:520px){.kpis6{grid-template-columns:1fr 1fr;gap:8px}.kpis6 .kpi{padding:10px}.kpis6 .kv{font-size:19px}.kpis2{gap:8px}.kpis2 .kpi{padding:10px}.kpis2 .kv{font-size:19px}}
 .comp{border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:10px}
 .cbar{display:grid;grid-template-columns:70px 1fr auto;gap:10px;align-items:center;font-size:13px}
 .cl{color:var(--muted)}
@@ -91,6 +91,11 @@ td.acoes .mini+.mini{margin-left:6px}
 .saude.bom{color:var(--ok)} .saude.medio{color:var(--warn)} .saude.ruim{color:var(--bad)}
 details>summary{padding:4px 0}
 tr.total-est td{font-weight:600;border-bottom:none;border-top:2px solid var(--line)}
+.abas{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 0;background:var(--bg)}
+.aba-btn{font:inherit;font-weight:600;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:var(--radius);padding:11px 8px}
+.aba-btn[aria-selected="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.aba{display:flex;flex-direction:column;gap:22px}
+.aba-intro{margin:0}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -128,7 +133,7 @@ tr.total-est td{font-weight:600;border-bottom:none;border-top:2px solid var(--li
   <header class="top">
     <div>
       <h1>EV Textil</h1>
-      <p class="sub">O resumo da loja fica logo abaixo. Depois vêm os cadastros de compras e vendas, o estoque, os pagamentos e os investimentos.</p>
+      <p class="sub">Use as abas para ver o resumo da loja, o balanço (estoque, compras, vendas e investimentos) e os pagamentos.</p>
     </div>
     <div class="row" style="align-items:center"><span class="sub" id="quem"></span><button class="btn ghost" id="trocar-senha" type="button">Trocar senha</button><button class="btn ghost" id="sair" type="button">Sair</button></div>
   </header>
@@ -145,20 +150,37 @@ tr.total-est td{font-weight:600;border-bottom:none;border-top:2px solid var(--li
     </div>
   </form>
 
+  <nav class="abas" role="tablist" aria-label="Partes do app">
+    <button type="button" role="tab" class="aba-btn" data-aba="visao-geral" id="tab-visao-geral" aria-controls="aba-visao-geral">Visão geral</button>
+    <button type="button" role="tab" class="aba-btn" data-aba="balanco" id="tab-balanco" aria-controls="aba-balanco">Balanço</button>
+    <button type="button" role="tab" class="aba-btn" data-aba="pagamentos" id="tab-pagamentos" aria-controls="aba-pagamentos">Pagamentos</button>
+  </nav>
+
+  <div class="aba" id="aba-visao-geral" role="tabpanel" aria-labelledby="tab-visao-geral">
   <section class="card" id="visao">
     <h2>Visão geral da loja</h2>
     <p class="resumo" id="v-frase">—</p>
-    <div class="kpis kpis4">
+    <div class="kpis kpis6">
       <div class="kpi"><span class="kl">Faturado</span><b class="kv" id="g-fat">—</b><span class="ks">Total vendido desde o início</span></div>
-      <div class="kpi"><span class="kl">Investido</span><b class="kv" id="g-inv">—</b><span class="ks">Compras de malha + outros investimentos</span></div>
       <div class="kpi"><span class="kl">Lucro</span><b class="kv" id="g-lucro">—</b><span class="ks"><b id="g-margem">—</b> de margem · disponível para reinvestir</span></div>
-      <div class="kpi"><span class="kl">A receber</span><b class="kv" id="g-receber">—</b><span class="ks">Vendas que os clientes ainda vão pagar</span></div>
+      <div class="kpi"><span class="kl">Vendido</span><b class="kv" id="g-vendido">—</b><span class="ks">Malha vendida em <b id="g-nvendas">—</b> vendas</span></div>
       <div class="kpi"><span class="kl">Em estoque</span><b class="kv" id="g-estoque">—</b><span class="ks"><b id="g-estoque-kg">—</b> de malha parada</span></div>
+      <div class="kpi"><span class="kl">Investido</span><b class="kv" id="g-inv">—</b><span class="ks">Compras de malha + outros investimentos</span></div>
+      <div class="kpi"><span class="kl">A receber</span><b class="kv" id="g-receber">—</b><span class="ks">Vendas que os clientes ainda vão pagar</span></div>
     </div>
     <h3>Investido x faturado ao longo do tempo</h3>
     <p class="hint">Valores somados desde o início. Quando a linha do faturado passa a do investido, as vendas já cobriram todo o investimento.</p>
     <div class="legend"><span><i class="ln" style="background:var(--s1)"></i>Investido</span><span><i class="ln" style="background:var(--s2)"></i>Faturado</span></div>
     <div class="chartwrap" id="grafico"></div>
+    <div class="comp" id="comparativo">
+      <h3>Investido x faturado</h3>
+      <div class="cbar"><span class="cl">Investido</span><div class="ctrack"><i id="c-bar-inv" style="background:var(--s1)"></i></div><b class="cv" id="c-inv">—</b></div>
+      <div class="cbar"><span class="cl">Faturado</span><div class="ctrack"><i id="c-bar-fat" style="background:var(--s2)"></i></div><b class="cv" id="c-fat">—</b></div>
+      <p class="saude" id="c-saude">—</p>
+      <p class="hint" id="c-texto">—</p>
+      <p class="hint" id="c-estoque" hidden></p>
+      <p class="hint">Como ler: quando o faturado passa do investido, as vendas já trouxeram de volta todo o dinheiro colocado na loja. O retorno sobre o investimento mostra quanto de lucro cada R$ 100 investidos já geraram.</p>
+    </div>
     <details id="det-mes"><summary>Ver detalhes de um mês (desempenho e meta)</summary>
       <div class="bar" style="margin-top:10px">
         <label>Mês<select id="sel-mes"></select></label>
@@ -182,9 +204,24 @@ tr.total-est td{font-weight:600;border-bottom:none;border-top:2px solid var(--li
       <p>Desempenho do mês: compara a margem do mês com a meta. Mais de 5 pontos acima da meta é acima do normal, mais de 5 abaixo é abaixo do normal, entre os dois é normal.</p>
     </details>
   </section>
+  </div>
+
+  <div class="aba" id="aba-balanco" role="tabpanel" aria-labelledby="tab-balanco" hidden>
+    <p class="sub aba-intro">Estoque detalhado, entrada de malha, vendas e investimentos.</p>
+  <section class="card" id="estoque">
+    <h2>Estoque de malha</h2>
+    <p class="hint">O estoque é calculado sozinho: kg comprados − kg vendidos de cada produto. O valor usa o custo médio de compra por kg (com frete e nota).</p>
+    <p class="hint" id="est-aviso" hidden style="color:var(--bad)"></p>
+    <div class="scroll"><table>
+      <thead><tr><th>Produto</th><th class="n">Em estoque (kg)</th><th class="n">Valor em estoque</th><th>Situação</th><th class="n">Comprado (kg)</th><th class="n">Vendido (kg)</th><th class="n">Custo médio/kg</th></tr></thead>
+      <tbody id="tb-estoque"></tbody>
+      <tfoot id="tf-estoque"><tr class="total-est"><td>Total</td><td class="n" id="k-est-kg">—</td><td class="n" id="k-est-valor">—</td><td colspan="4"></td></tr></tfoot>
+    </table></div>
+    <p class="vazio" id="vazio-estoque" hidden>O estoque aparece quando houver compras cadastradas.</p>
+  </section>
 
   <section class="card" id="compras">
-    <h2>1. Compras de malha (cadastro de produto)</h2>
+    <h2>Entrada de malha (compras)</h2>
     <p class="hint">O valor do produto (preço por kg × kg) e o custo total (valor + frete + nota fiscal) são calculados automaticamente.</p>
     <form id="f-compra" class="form">
       <label>Data<input type="date" autocomplete="off" id="c-data"></label>
@@ -209,7 +246,7 @@ tr.total-est td{font-weight:600;border-bottom:none;border-top:2px solid var(--li
   </section>
 
   <section class="card" id="vendas">
-    <h2>2. Vendas</h2>
+    <h2>Vendas</h2>
     <p class="hint">Escolha o produto cadastrado nas compras, informe o cliente, a forma de pagamento, os kg e o preço por kg.</p>
     <form id="f-venda" class="form">
       <label>Data<input type="date" autocomplete="off" id="v-data"></label>
@@ -232,20 +269,35 @@ tr.total-est td{font-weight:600;border-bottom:none;border-top:2px solid var(--li
     </details>
   </section>
 
-  <section class="card" id="estoque">
-    <h2>3. Estoque de malha</h2>
-    <p class="hint">O estoque é calculado sozinho: kg comprados − kg vendidos de cada produto. O valor usa o custo médio de compra por kg (com frete e nota).</p>
-    <p class="hint" id="est-aviso" hidden style="color:var(--bad)"></p>
-    <div class="scroll"><table>
-      <thead><tr><th>Produto</th><th class="n">Em estoque (kg)</th><th class="n">Valor em estoque</th><th>Situação</th><th class="n">Comprado (kg)</th><th class="n">Vendido (kg)</th><th class="n">Custo médio/kg</th></tr></thead>
-      <tbody id="tb-estoque"></tbody>
-      <tfoot id="tf-estoque"><tr class="total-est"><td>Total</td><td class="n" id="k-est-kg">—</td><td class="n" id="k-est-valor">—</td><td colspan="4"></td></tr></tfoot>
-    </table></div>
-    <p class="vazio" id="vazio-estoque" hidden>O estoque aparece quando houver compras cadastradas.</p>
+  <section class="card" id="investimentos">
+    <h2>Investimentos na loja</h2>
+    <p class="hint">As compras de malha já entram sozinhas no total investido. Aqui registre só os <b>outros investimentos</b> na loja (máquina, reforma, aluguel, capital de giro...), para nada ser contado duas vezes. Esses valores não mudam o lucro nem o resultado do mês.</p>
+    <form id="f-inv" class="form">
+      <label>Data<input type="date" autocomplete="off" id="i-data"></label>
+      <label>Tipo<select id="i-tipo"></select></label>
+      <label id="i-novo-box" hidden>Nome do novo tipo<input type="text" id="i-novo" maxlength="40" placeholder="Ex.: Máquina de costura"></label>
+      <label>Valor (R$)<input type="number" min="0" step="0.01" inputmode="decimal" id="i-valor"></label>
+      <label>Descrição (opcional)<input type="text" id="i-desc" maxlength="80" placeholder="Detalhe do investimento"></label>
+      <p class="hint" id="i-aviso-malha" hidden style="grid-column:1/-1;color:var(--warn)">Atenção: se essa malha já foi cadastrada em <b>1. Compras</b>, não registre aqui de novo, porque ela já entra sozinha no total investido.</p>
+      <p class="hint" id="i-editando" hidden style="grid-column:1/-1;color:var(--warn)">Editando um investimento: altere o que precisar e toque em <b>Salvar alteração</b>.</p>
+      <button class="btn" type="submit" id="i-btn">Adicionar investimento</button>
+      <button class="btn ghost" type="button" id="i-cancelar" hidden>Cancelar edição</button>
+      <p class="erro" id="e-inv" hidden>Escolha o tipo e informe um valor maior que zero.</p>
+    </form>
+    <details id="det-inv"><summary>Ver outros investimentos registrados (<span id="n-inv">0</span>)</summary>
+      <div class="scroll"><table>
+        <thead><tr><th>Data</th><th>Tipo</th><th class="n">Valor</th><th>Descrição</th><th></th></tr></thead>
+        <tbody id="tb-inv"></tbody>
+      </table></div>
+      <p class="vazio" id="vazio-inv" hidden>Nenhum investimento registrado ainda.</p>
+    </details>
+    <div class="kpis"><div class="kpi"><span class="kl">Total investido</span><b class="kv" id="k-investido">—</b><span class="ks">Compras de malha: <b id="k-inv-compras">—</b><br>Outros investimentos: <b id="k-inv-outros">—</b></span></div></div>
   </section>
+  </div>
 
+  <div class="aba" id="aba-pagamentos" role="tabpanel" aria-labelledby="tab-pagamentos" hidden>
   <section class="card" id="pagamentos">
-    <h2>4. Pagamentos e saldo dos clientes</h2>
+    <h2>Pagamentos e saldo dos clientes</h2>
     <p class="hint">Registre cada pagamento recebido, inteiro ou em partes, na forma que vier (Pix, dinheiro, cheque...). O valor é abatido automaticamente do saldo devedor do cliente. Vendas à vista já entram como pagas.</p>
     <form id="f-pag" class="form">
       <label>Data<input type="date" autocomplete="off" id="p-data"></label>
@@ -275,40 +327,7 @@ tr.total-est td{font-weight:600;border-bottom:none;border-top:2px solid var(--li
     </details>
     <div class="kpis"><div class="kpi"><span class="kl">Total a receber dos clientes</span><b class="kv" id="k-receber">—</b><span class="ks"><b id="k-nclientes">—</b> cliente(s) com saldo em aberto</span></div><div class="kpi"><span class="kl">Total pago</span><b class="kv" id="k-pago">—</b><span class="ks">Soma de todos os pagamentos recebidos até o momento</span></div></div>
   </section>
-
-  <section class="card" id="investimentos">
-    <h2>5. Investimentos na loja</h2>
-    <p class="hint">As compras de malha já entram sozinhas no total investido. Aqui registre só os <b>outros investimentos</b> na loja (máquina, reforma, aluguel, capital de giro...), para nada ser contado duas vezes. Esses valores não mudam o lucro nem o resultado do mês.</p>
-    <form id="f-inv" class="form">
-      <label>Data<input type="date" autocomplete="off" id="i-data"></label>
-      <label>Tipo<select id="i-tipo"></select></label>
-      <label id="i-novo-box" hidden>Nome do novo tipo<input type="text" id="i-novo" maxlength="40" placeholder="Ex.: Máquina de costura"></label>
-      <label>Valor (R$)<input type="number" min="0" step="0.01" inputmode="decimal" id="i-valor"></label>
-      <label>Descrição (opcional)<input type="text" id="i-desc" maxlength="80" placeholder="Detalhe do investimento"></label>
-      <p class="hint" id="i-aviso-malha" hidden style="grid-column:1/-1;color:var(--warn)">Atenção: se essa malha já foi cadastrada em <b>1. Compras</b>, não registre aqui de novo, porque ela já entra sozinha no total investido.</p>
-      <p class="hint" id="i-editando" hidden style="grid-column:1/-1;color:var(--warn)">Editando um investimento: altere o que precisar e toque em <b>Salvar alteração</b>.</p>
-      <button class="btn" type="submit" id="i-btn">Adicionar investimento</button>
-      <button class="btn ghost" type="button" id="i-cancelar" hidden>Cancelar edição</button>
-      <p class="erro" id="e-inv" hidden>Escolha o tipo e informe um valor maior que zero.</p>
-    </form>
-    <details id="det-inv"><summary>Ver outros investimentos registrados (<span id="n-inv">0</span>)</summary>
-      <div class="scroll"><table>
-        <thead><tr><th>Data</th><th>Tipo</th><th class="n">Valor</th><th>Descrição</th><th></th></tr></thead>
-        <tbody id="tb-inv"></tbody>
-      </table></div>
-      <p class="vazio" id="vazio-inv" hidden>Nenhum investimento registrado ainda.</p>
-    </details>
-    <div class="kpis"><div class="kpi"><span class="kl">Total investido</span><b class="kv" id="k-investido">—</b><span class="ks">Compras de malha: <b id="k-inv-compras">—</b><br>Outros investimentos: <b id="k-inv-outros">—</b></span></div></div>
-    <div class="comp" id="comparativo">
-      <h3>Investido x faturado</h3>
-      <div class="cbar"><span class="cl">Investido</span><div class="ctrack"><i id="c-bar-inv" style="background:var(--s1)"></i></div><b class="cv" id="c-inv">—</b></div>
-      <div class="cbar"><span class="cl">Faturado</span><div class="ctrack"><i id="c-bar-fat" style="background:var(--s2)"></i></div><b class="cv" id="c-fat">—</b></div>
-      <p class="saude" id="c-saude">—</p>
-      <p class="hint" id="c-texto">—</p>
-      <p class="hint" id="c-estoque" hidden></p>
-      <p class="hint">Como ler: quando o faturado passa do investido, as vendas já trouxeram de volta todo o dinheiro colocado na loja. O retorno sobre o investimento mostra quanto de lucro cada R$ 100 investidos já geraram.</p>
-    </div>
-  </section>
+  </div>
 
 </div>
 
